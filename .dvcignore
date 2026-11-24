@@ -1,9 +1,10 @@
-.venv/
+# Python
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+data/
 models/
-*.pkl
-*.joblib
-.env
-.DS_Store
+
+# Data is managed by DVC, not Git
+data/images/raw/
+data/test/*.jpg
