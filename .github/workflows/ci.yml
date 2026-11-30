@@ -1,0 +1,87 @@
+permissions:
+  contents: read
+  packages: write
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  
+  pull_request:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version: 1.26.1
+          cache: false
+
+      - name: Run Dagger pipeline
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        uses: dagger/dagger-for-github@v8.4.1
+        with:
+          verb: run
+          args: go run pipeline.go
+          version: "0.21.11"
+      
+      - name: Upload model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: models/
+      
+      - name: Run Model Inference Test Action
+        uses: lasselundstenjensen/itu-sdse-project-model-validator@main
+  
+  deploy:
+    needs: pipeline
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Create or update container app
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          APP: ${{ vars.AZURE_APP_NAME }}
+          ENV: mlops-itu-env
+        run: |
+          set -e
+          az config set extension.use_dynamic_install=yes_without_prompt
+          OWNER=${GITHUB_REPOSITORY_OWNER,,}
+          IMAGE=ghcr.io/$OWNER/model-serve:$GITHUB_SHA
+          SUB=$(az account show --query id -o tsv)
+          EXISTING=$(az containerapp list -g "$RG" --query "[?name=='$APP'].name" -o tsv)
+          if [ -n "$EXISTING" ]; then
+            NEW_TAG=$GITHUB_SHA
+            az containerapp update \
+              --name $APP \
+              --resource-group $RG \
+              --image ghcr.io/$OWNER/model-serve:$NEW_TAG
+          else
+            TAG=$GITHUB_SHA
+            sed \
+              -e "s/__OWNER__/$OWNER/" \
+              -e "s/__TAG__/$TAG/" \
+              -e "s/__SUBSCRIPTION_ID__/$SUB/" \
+              -e "s/__RESOURCE_GROUP__/$RG/" \
+              -e "s/__ENVIRONMENT__/$ENV/" \
+              ./infra/azure/app.yml > /tmp/app.rendered.yml
+
+            az containerapp create \
+              --name mlops-itu-env \
+              --resource-group $RG \
+              --yaml /tmp/app.rendered.yml  
+          fi
