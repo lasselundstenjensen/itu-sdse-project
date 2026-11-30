@@ -56,6 +56,11 @@ type PipelineDeployOpts struct {
 
 	// Default: "mcr.microsoft.com/azure-cli:latest"
 	AzureCliImage string
+	// Azure region for the Container Apps environment. Must be one your subscription's
+	// policy allows (Azure for Students only permits a few regions).
+	//
+	// Default: "norwayeast"
+	Location string
 }
 
 // Deploy ghcr.io/<owner>/model-serve:<tag> to Azure Container Apps with scripts/azure/deploy.sh.
@@ -75,6 +80,10 @@ func (r *Pipeline) Deploy(ctx context.Context, owner string, tag string, clientI
 		// `azureCliImage` optional argument
 		if !querybuilder.IsZeroValue(opts[i].AzureCliImage) {
 			q = q.Arg("azureCliImage", opts[i].AzureCliImage)
+		}
+		// `location` optional argument
+		if !querybuilder.IsZeroValue(opts[i].Location) {
+			q = q.Arg("location", opts[i].Location)
 		}
 	}
 	q = q.Arg("owner", owner)

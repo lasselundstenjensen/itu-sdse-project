@@ -150,7 +150,14 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg azureCliImage", err))
 				}
 			}
-			return (*Pipeline).Deploy(&parent, ctx, owner, tag, clientId, clientSecret, tenantId, subscriptionId, azureCliImage)
+			var location string
+			if inputArgs["location"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["location"]), &location)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg location", err))
+				}
+			}
+			return (*Pipeline).Deploy(&parent, ctx, owner, tag, clientId, clientSecret, tenantId, subscriptionId, azureCliImage, location)
 		case "Export":
 			var parent Pipeline
 			err = json.Unmarshal(parentJSON, &parent)

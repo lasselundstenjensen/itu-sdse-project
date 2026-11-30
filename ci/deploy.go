@@ -101,6 +101,10 @@ func (m *Pipeline) Deploy(
 	subscriptionId *dagger.Secret,
 	// +default="mcr.microsoft.com/azure-cli:latest"
 	azureCliImage string,
+	// Azure region for the Container Apps environment. Must be one your subscription's
+	// policy allows (Azure for Students only permits a few regions).
+	// +default="norwayeast"
+	location string,
 ) (string, error) {
 	return core.NewContainer().
 		From(azureCliImage).
@@ -111,6 +115,7 @@ func (m *Pipeline) Deploy(
 		WithSecretVariable("AZURE_CLIENT_SECRET", clientSecret).
 		WithSecretVariable("AZURE_TENANT_ID", tenantId).
 		WithSecretVariable("AZURE_SUBSCRIPTION_ID", subscriptionId).
+		WithEnvVariable("AZ_LOC", location).
 		// Deploying has side effects: never reuse a cached run of this exec.
 		WithEnvVariable("CACHE_BUSTER", time.Now().UTC().Format(time.RFC3339Nano)).
 		WithExec([]string{"bash", "scripts/azure/deploy.sh", owner, tag}).
