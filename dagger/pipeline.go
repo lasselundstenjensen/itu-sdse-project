@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -27,11 +28,11 @@ func main() {
 	fmt.Println("Pipeline completed successfully.")
 }
 
-// Build runs Go and Python tests on every invocation.
-// Model training, output validation, export and Docker build
+// Build runs Go tests on every invocation.
+// Training, output validation, Docker build and integration tests
 // only run when APP_ENV=production.
 func Build(ctx context.Context) error {
-	// 1. Run Go unit tests for the helper functions.
+	// 1. Run Go unit tests.
 	if err := runGoTests(); err != nil {
 		return fmt.Errorf("Go tests: %w", err)
 	}
@@ -48,7 +49,7 @@ func Build(ctx context.Context) error {
 	// Pipeline must be run from dagger/.
 	source := client.Host().Directory("..")
 
-	// 3. Prepare Python environment.
+	// 3. Prepare Python environment using existing project files.
 	python := client.Container().
 		From(pythonImage).
 		WithExec([]string{
@@ -65,24 +66,17 @@ func Build(ctx context.Context) error {
 			"--no-cache-dir", "-r", "requirements.txt",
 		})
 
-	// 4. Run Python tests.
-	python = python.WithExec([]string{
-		"python", "-m", "pytest", "-v",
-	})
-
-	if _, err := python.Sync(ctx); err != nil {
-		return fmt.Errorf("Python tests: %w", err)
-	}
-
-	fmt.Println("Python tests passed.")
-
-	// 5. Stop here in development mode.
+	// 4. Skip training and integration tests outside production mode.
 	if getAppEnvironment() != "production" {
-		fmt.Println("Development mode: training and Docker build skipped.")
+		if _, err := python.Sync(ctx); err != nil {
+			return fmt.Errorf("Python environment setup: %w", err)
+		}
+
+		fmt.Println("Development mode: Go tests and Python dependencies checked; training and integration tests skipped.")
 		return nil
 	}
 
-	// 6. Train the model.
+	// 5. Train the model.
 	trained := python.WithExec([]string{
 		"python", "-m", "src.main",
 	})
@@ -93,7 +87,7 @@ func Build(ctx context.Context) error {
 
 	fmt.Println("Model training completed.")
 
-	// 7. Export generated model and artifacts to repository root.
+	// 6. Export generated model and artifacts to repository root.
 	if _, err := trained.Directory(filepath.Join(appDir, "models")).
 		Export(ctx, "../models"); err != nil {
 		return fmt.Errorf("export models: %w", err)
@@ -106,14 +100,14 @@ func Build(ctx context.Context) error {
 
 	fmt.Println("Model and artifacts exported.")
 
-	// 8. Validate generated outputs using your helper function.
+	// 7. Validate training outputs.
 	if err := validateOutputs(".."); err != nil {
 		return fmt.Errorf("training output validation: %w", err)
 	}
 
 	fmt.Println("Training outputs validated successfully.")
 
-	// 9. Add generated files to the Docker build context.
+	// 8. Build Docker context using generated model and artifacts.
 	buildContext := source.
 		WithDirectory(
 			"models",
@@ -124,14 +118,16 @@ func Build(ctx context.Context) error {
 			trained.Directory(filepath.Join(appDir, "artifacts")),
 		)
 
-	// 10. Build the serving Docker image.
+	// 9. Build the actual serving Docker image.
 	servingImage := buildContext.DockerBuild(
 		dagger.DirectoryDockerBuildOpts{
 			Dockerfile: dockerfile,
 		},
 	)
 
-	// 11. Smoke-test the FastAPI application.
+	fmt.Println("Serving Docker image built.")
+
+	// 10. Smoke-test the FastAPI application.
 	if _, err := servingImage.
 		WithExec([]string{
 			"python", "-c",
@@ -141,12 +137,58 @@ func Build(ctx context.Context) error {
 		return fmt.Errorf("serving image smoke test: %w", err)
 	}
 
-	fmt.Println("Docker image built and FastAPI smoke test passed.")
+	fmt.Println("FastAPI smoke test passed.")
+
+	// 11. Start the serving image as a Dagger service.
+	server := servingImage.
+		WithExposedPort(8000).
+		AsService()
+
+	// 12. Prepare integration test container.
+	// Reuse the built image so tests have the same dependencies,
+	// source code, model and artifacts as the serving application.
+	integrationTests := servingImage.
+		WithDirectory(
+			filepath.Join(appDir, "tests"),
+			source.Directory("tests"),
+		).
+		WithDirectory(
+			filepath.Join(appDir, "data"),
+			source.Directory("data"),
+		).
+		WithWorkdir(appDir).
+		WithServiceBinding("server", server).
+		WithEnvVariable("API_URL", "http://server:8000")
+
+	// 13. Run the endpoint test first.
+	// This sends an inference request and creates an inference log.
+	if _, err := integrationTests.
+		WithExec([]string{
+			"python", "-m", "pytest", "-v",
+			"tests/test_endpoint.py",
+		}).
+		Sync(ctx); err != nil {
+		return fmt.Errorf("API endpoint integration test: %w", err)
+	}
+
+	fmt.Println("API endpoint integration test passed.")
+
+	// 14. Run drift test after inference has generated a log.
+	if _, err := integrationTests.
+		WithExec([]string{
+			"python", "-m", "pytest", "-v",
+			"tests/test_drift.py",
+		}).
+		Sync(ctx); err != nil {
+		return fmt.Errorf("drift integration test: %w", err)
+	}
+
+	fmt.Println("Drift integration test passed.")
 
 	return nil
 }
 
-// Runs Go unit tests from the dagger directory.
+// Runs Go unit tests from the dagger/ directory.
 func runGoTests() error {
 	cmd := exec.Command("go", "test", "./...")
 	cmd.Dir = "."
