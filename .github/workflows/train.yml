@@ -25,7 +25,7 @@ jobs:
       - name: Compare with docs/baseline.md
         run: |
           ls -la artifacts
-          echo "Checkpoint MD5 (baseline: fc7bae2cc82df8e5ab99e1a96bae6474):"
+          echo "Checkpoint MD5 (Linux baseline: 5fac43bda07b9ee25536f07873c0fd45):"
           md5sum artifacts/vial_cnn_model.pth
           python3 -c "import json; r = json.load(open('artifacts/model_results.json')); r.pop('classification_report'); print(json.dumps(r, indent=2))"
 

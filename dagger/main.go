@@ -35,11 +35,10 @@ func (m *VialPipeline) Test(
 		Stdout(ctx)
 }
 
-// Train the model and return the artifacts directory (checkpoint, metrics, drift baseline)
+// Train the model and return the artifacts directory (checkpoint, metrics, image statistics)
 //
-// For now this executes the original training notebook, which downloads the
-// data itself. Once the training code is refactored into the package, only
-// the command below changes.
+// Runs the decomposed notebook, one step per module:
+// data (src.dataset) -> validation + split (src.features) -> training (src.modeling.train).
 func (m *VialPipeline) Train(
 	// Project root.
 	// +defaultPath="/"
@@ -47,16 +46,13 @@ func (m *VialPipeline) Train(
 	source *dagger.Directory,
 ) *dagger.Directory {
 	return m.PythonEnv(source).
-		WithExec([]string{"pip", "install", "nbconvert", "ipykernel"}).
 		// .git is not copied into the container, and without it `dvc pull`
 		// refuses to run, so the metadata CSVs would be missing.
 		WithExec([]string{"dvc", "config", "--local", "core.no_scm", "true"}).
-		WithExec([]string{
-			"jupyter", "nbconvert", "--to", "notebook", "--execute",
-			"--ExecutePreprocessor.timeout=-1",
-			"--output-dir", "/tmp", "--output", "01_training_executed.ipynb",
-			"notebooks/01_training.ipynb",
-		}).
+		WithExec([]string{"dvc", "pull"}).
+		WithExec([]string{"python", "-m", "src.dataset"}).
+		WithExec([]string{"python", "-m", "src.features"}).
+		WithExec([]string{"python", "-m", "src.modeling.train"}).
 		Directory("/src/artifacts")
 }
 
