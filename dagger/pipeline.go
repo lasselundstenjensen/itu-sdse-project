@@ -152,12 +152,23 @@ func Build(ctx context.Context) error {
 			source.Directory("tests"),
 		).
 		WithDirectory(
-			filepath.Join(appDir, "data"),
-			source.Directory("data"),
+			filepath.Join(appDir, "data", "test"),
+			trained.Directory(filepath.Join(appDir, "data", "test")),
 		).
 		WithWorkdir(appDir).
 		WithServiceBinding("server", server).
 		WithEnvVariable("API_URL", "http://server:8000")
+
+	// Data check
+
+	if _, err := integrationTests.
+		WithExec([]string{
+			"sh", "-c",
+			"ls -lah data/test && test -f data/test/metadata.csv",
+		}).
+		Sync(ctx); err != nil {
+		return fmt.Errorf("test data is missing: %w", err)
+	}
 
 	// 13. Run the endpoint test first.
 	// This sends an inference request and creates an inference log.

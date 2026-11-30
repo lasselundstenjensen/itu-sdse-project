@@ -104,12 +104,12 @@ def pull_data_from_dvc():
     test_meta = PROJECT_ROOT / "data" / "test" / "metadata.csv"
 
     # Only pull if metadata.csv is completely missing
-    if not images_meta.exists():
+    if not images_meta.exists() or not test_meta.exists():
         try:
             repo = Repo(str(PROJECT_ROOT))
             repo.pull()
         except Exception as e:
-            print(f"DVC pull skipped/failed: {e}")
+            print(f"DVC pull failed: {e}")
 
     download_files_from_metadata(
         images_meta,
