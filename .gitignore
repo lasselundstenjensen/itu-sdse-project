@@ -7,19 +7,25 @@ __pycache__/
 .venv/
 venv/
 env/
+ENV/
 
 # Jupyter Notebook kontrol noktaları
 .ipynb_checkpoints/
 
-/data/
-/models/
+# Model and artifacts
+artifacts/*
+!artifacts/.gitkeep
+models/*
+!models/.gitkeep
+!models/*.json
 *.pt
 *.pth
 *.pkl
 *.h5
 *.onnx
 
-#key
+
+# Secrets
 .env
 
 # macOS junk files
@@ -30,3 +36,26 @@ env/
 build/
 dist/
 __pycache__/
+
+#Mlflow
+mlruns/
+
+# Data 
+/data/**
+!/data/**/
+!/data/**/.gitkeep
+!/data/**/*.dvc
+!/data/**/.gitignore
+
+# Dagger
+dagger_context/
+
+# MLflow local state
+mlflow-state/
+mlflow_state/
+
+# Dagger output
+output/
+
+# Test caches
+.pytest_cache/

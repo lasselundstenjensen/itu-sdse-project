@@ -1,0 +1,42 @@
+# Git and CI
+.git
+.github
+
+# Python junk
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Notebooks
+.ipynb_checkpoints/
+notebooks/
+
+# Secrets
+.env
+
+# Data and outputs
+data/
+output/
+
+# OS junk
+.DS_Store
+
+# MLflow local state
+mlflow-state/
+mlflow_state/
+mlruns/
+
+
+artifacts/*
+!artifacts/.gitkeep
+models/*
+!models/.gitkeep

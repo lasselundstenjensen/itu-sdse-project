@@ -8,9 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # System libraries needed by scientific Python packages
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-        libgomp1 \
-        ca-certificates && \
+    apt-get install -y --no-install-recommends libgomp1 ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
 # Install the application dependencies
@@ -23,7 +21,6 @@ COPY src ./src
 # The model
 COPY models ./models
 COPY artifacts/ ./artifacts/
-
 
 # Setup an app user so the container doesn't run as the root user
 RUN useradd --create-home our_group_app && \
