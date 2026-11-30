@@ -1,6 +1,6 @@
 module dagger/itu-mlops-project
 
-go 1.27.3
+go 1.26.7
 
 require (
 	github.com/Khan/genqlient v0.8.1
