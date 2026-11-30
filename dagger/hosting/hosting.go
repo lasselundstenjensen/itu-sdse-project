@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"dagger/vial-pipeline/azure"
 	"dagger/vial-pipeline/config"
@@ -49,7 +50,7 @@ type Target struct {
 }
 
 // Build the serving image (linux/amd64) for a model, smoke-test it and push it to ACR.
-// Returns the pushed image reference including its digest.
+// Returns the pushed image as repository@digest (the form Container Apps accepts).
 func Publish(
 	ctx context.Context, t Target, source, model *dagger.Directory, baseline *dagger.File,
 	testImages *dagger.Directory,
@@ -79,7 +80,14 @@ func Publish(
 		return "", fmt.Errorf("push to %s failed: %w", t.Registry, err)
 	}
 	fmt.Printf("Pushed %s as %s\n", ref, pushed)
-	return pushed, nil
+
+	// Deploy by digest only: Container Apps rejects repo:tag@digest (what the push returns)
+	// with "Failed to map artifact version to a build request"
+	_, digest, ok := strings.Cut(pushed, "@")
+	if !ok {
+		return "", fmt.Errorf("push of %s returned no digest: %s", ref, pushed)
+	}
+	return fmt.Sprintf("%s/%s@%s", t.Registry, serveImageRepo, digest), nil
 }
 
 // Point the Container App at the image, then verify the deployment: wait until the app
