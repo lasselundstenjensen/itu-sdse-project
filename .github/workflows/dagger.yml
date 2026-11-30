@@ -10,6 +10,8 @@ jobs:
   dagger:
     name: Run Dagger pipeline
     runs-on: ubuntu-latest
+    env:
+      APP_ENV: production
 
     steps:
       - name: Checkout code                        #copies your repo onto the runner
