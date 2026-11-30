@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/mlops-automation
+      - feat/model-validator-action
 
   pull_request:
     branches:
@@ -64,3 +65,6 @@ jobs:
           version: "v0.21.9"
           verb: call
           args: validate-model --source=. --generated=./output --test-data=./output/test-data
+
+      - name: Validate CNN with the adapted Model Validator Action
+        uses: ./.github/actions/model-validator
