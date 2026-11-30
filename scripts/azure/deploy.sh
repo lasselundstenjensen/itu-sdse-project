@@ -50,6 +50,7 @@ sed \
   -e "s|__SUBSCRIPTION_ID__|$SUB|g" \
   -e "s|__RESOURCE_GROUP__|$RG|g" \
   -e "s|__ENVIRONMENT__|$ENV_NAME|g" \
+  -e "s|__LOCATION__|$LOC|g" \
   "$TEMPLATE" >"$RENDERED"
 
 if grep -q '__[A-Z_]*__' "$RENDERED"; then
@@ -74,7 +75,12 @@ az extension show --name containerapp >/dev/null 2>&1 \
 
 if ! az containerapp env show --name "$ENV_NAME" --resource-group "$RG" >/dev/null 2>&1; then
   echo ">>> Creating Container Apps environment $ENV_NAME (takes a few minutes, first time only)..."
-  az containerapp env create --name "$ENV_NAME" --resource-group "$RG" --location "$LOC" --output none
+  # --logs-destination none: don't auto-create a Log Analytics workspace (costs credits, and
+  # region policies on student subscriptions can reject it). Console logs still stream.
+  # --environment-mode WorkloadProfiles: newer containerapp CLI versions default to "Express"
+  # environments, which refuse anonymous pulls even of public images (BuildFailed: auth).
+  az containerapp env create --name "$ENV_NAME" --resource-group "$RG" --location "$LOC" \
+    --environment-mode WorkloadProfiles --logs-destination none --output none
 fi
 
 if az containerapp show --name "$APP" --resource-group "$RG" >/dev/null 2>&1; then
