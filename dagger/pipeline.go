@@ -2,11 +2,11 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+
 	"dagger.io/dagger"
 )
 
@@ -28,10 +28,10 @@ func main() {
 }
 
 // Build runs Go and Python tests on every invocation.
-// Training, output validation, artifact export and Docker build
+// Model training, output validation, export and Docker build
 // only run when APP_ENV=production.
 func Build(ctx context.Context) error {
-	// 1. Run existing Go unit tests.
+	// 1. Run Go unit tests for the helper functions.
 	if err := runGoTests(); err != nil {
 		return fmt.Errorf("Go tests: %w", err)
 	}
@@ -45,11 +45,10 @@ func Build(ctx context.Context) error {
 	}
 	defer client.Close()
 
-	// The pipeline runs from the dagger directory.
-	// The repository root is its parent.
+	// Pipeline must be run from dagger/.
 	source := client.Host().Directory("..")
 
-	// 3. Create the Python environment.
+	// 3. Prepare Python environment.
 	python := client.Container().
 		From(pythonImage).
 		WithExec([]string{
@@ -77,13 +76,13 @@ func Build(ctx context.Context) error {
 
 	fmt.Println("Python tests passed.")
 
-	// 5. Skip training and image building outside production mode.
+	// 5. Stop here in development mode.
 	if getAppEnvironment() != "production" {
 		fmt.Println("Development mode: training and Docker build skipped.")
 		return nil
 	}
 
-	// 6. Run model training.
+	// 6. Train the model.
 	trained := python.WithExec([]string{
 		"python", "-m", "src.main",
 	})
@@ -94,28 +93,27 @@ func Build(ctx context.Context) error {
 
 	fmt.Println("Model training completed.")
 
-	// 7. Export generated model and artifacts to the repository root.
+	// 7. Export generated model and artifacts to repository root.
 	if _, err := trained.Directory(filepath.Join(appDir, "models")).
-    Export(ctx, "../models"); err != nil {
-    return fmt.Errorf("export models: %w", err)
+		Export(ctx, "../models"); err != nil {
+		return fmt.Errorf("export models: %w", err)
 	}
 
 	if _, err := trained.Directory(filepath.Join(appDir, "artifacts")).
-	Export(ctx, "../artifacts"); err != nil {
-	return fmt.Errorf("export artifacts: %w", err)
+		Export(ctx, "../artifacts"); err != nil {
+		return fmt.Errorf("export artifacts: %w", err)
 	}
 
 	fmt.Println("Model and artifacts exported.")
 
-	// 8. Validate the actual generated outputs using the same
-	// Go function covered by TestValidateOutputs.
+	// 8. Validate generated outputs using your helper function.
 	if err := validateOutputs(".."); err != nil {
 		return fmt.Errorf("training output validation: %w", err)
 	}
 
 	fmt.Println("Training outputs validated successfully.")
 
-	// 9. Include generated files in the Docker build context.
+	// 9. Add generated files to the Docker build context.
 	buildContext := source.
 		WithDirectory(
 			"models",
@@ -133,7 +131,7 @@ func Build(ctx context.Context) error {
 		},
 	)
 
-	// 11. Smoke-test FastAPI inside the built image.
+	// 11. Smoke-test the FastAPI application.
 	if _, err := servingImage.
 		WithExec([]string{
 			"python", "-c",
@@ -144,7 +142,6 @@ func Build(ctx context.Context) error {
 	}
 
 	fmt.Println("Docker image built and FastAPI smoke test passed.")
-	fmt.Println("Training, validation and Docker build completed successfully.")
 
 	return nil
 }
@@ -157,76 +154,4 @@ func runGoTests() error {
 	cmd.Stderr = os.Stderr
 
 	return cmd.Run()
-}
-
-// APP_ENV selects the pipeline mode.
-// Defaults to development to prevent accidental local training.
-func getAppEnvironment() string {
-	if mode := os.Getenv("APP_ENV"); mode != "" {
-		return mode
-	}
-
-	return "development"
-}
-
-// Returns true only for an existing regular file.
-func checkFileExists(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.Mode().IsRegular()
-}
-
-// Returns required files that are missing, not regular files or empty.
-func missingOutputs(dir string, required []string) []string {
-	var missing []string
-
-	for _, name := range required {
-		info, err := os.Stat(filepath.Join(dir, name))
-
-		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
-			missing = append(missing, name)
-		}
-	}
-
-	return missing
-}
-
-// Checks that a file contains valid, non-empty JSON.
-func isValidJSONFile(path string) bool {
-	data, err := os.ReadFile(path)
-
-	if err != nil || len(data) == 0 {
-		return false
-	}
-
-	return json.Valid(data)
-}
-
-// Validates the expected trained model and artifact files.
-// This function is also tested by TestValidateOutputs.
-func validateOutputs(dir string) error {
-	required := []string{
-		"models/model/MLmodel",
-		"artifacts/vial_cnn_model.pth",
-		"artifacts/model_results.json",
-		"artifacts/drift_baseline_stats.json",
-		"artifacts/image_statistics.json",
-	}
-
-	if missing := missingOutputs(dir, required); len(missing) > 0 {
-		return fmt.Errorf("missing or empty training outputs: %v", missing)
-	}
-
-	jsonFiles := []string{
-		"artifacts/model_results.json",
-		"artifacts/drift_baseline_stats.json",
-		"artifacts/image_statistics.json",
-	}
-
-	for _, file := range jsonFiles {
-		if !isValidJSONFile(filepath.Join(dir, file)) {
-			return fmt.Errorf("invalid JSON output: %s", file)
-		}
-	}
-
-	return nil
 }
