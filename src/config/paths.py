@@ -15,3 +15,8 @@ class_names_path = artifact_dir + "/class_names.json"
 image_statistics_path = artifact_dir + "/image_statistics.json"
 inference_log_path = artifact_dir + "/inference_log.json"
 
+#Some extra from the deployment notebook
+
+# Where the exported servable model goes (this gets baked into the Docker image)
+export_dir = f"{root}/models/model"
+model_path = export_dir
