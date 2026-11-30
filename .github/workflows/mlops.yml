@@ -67,3 +67,20 @@ jobs:
 
       - name: Validate CNN with the adapted Model Validator Action
         uses: ./.github/actions/model-validator
+      
+      
+      - name: Prepare Docker build context
+        run: |
+          mkdir -p models artifacts
+          cp -r output/models/model models/model
+          cp output/artifacts/drift_baseline_stats.json artifacts/
+
+          test -s models/model/requirements.txt
+          test -s artifacts/drift_baseline_stats.json
+
+      - name: Build model-serving Docker image
+        run: |
+          docker build \
+            -f docker/Dockerfile.model-serve \
+            -t vial-classifier-serving:test \
+            .
