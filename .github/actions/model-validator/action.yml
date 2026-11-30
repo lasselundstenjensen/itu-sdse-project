@@ -27,4 +27,6 @@ runs:
     - name: Run CNN artifact and inference validation
       shell: bash
       working-directory: ${{ github.workspace }}
+      env:
+        PYTHONPATH: ${{ github.workspace }}
       run: python tests/validate_model.py
