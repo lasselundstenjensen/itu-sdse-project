@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -8,7 +9,7 @@ import (
 
 type ItuMlopsProject struct{}
 
-// Create the Python environment for the MLOps pipeline.
+// Base creates the Python environment for the MLOps pipeline.
 func (m *ItuMlopsProject) Base(source *dagger.Directory) *dagger.Container {
 	return dag.Container().
 		From("python:3.13-slim").
@@ -44,51 +45,18 @@ func (m *ItuMlopsProject) Base(source *dagger.Directory) *dagger.Container {
 		})
 }
 
-// Run the project's existing Python tests.
-func (m *ItuMlopsProject) Test(
-	ctx context.Context,
-	source *dagger.Directory,
-) (string, error) {
-	return m.Base(source).
-		WithExec([]string{
-			"python", "-m", "pytest", "-v", "tests",
-		}).
-		Stdout(ctx)
-}
-
-// Train the CNN using the project's existing training module.
-func (m *ItuMlopsProject) Train(
-	source *dagger.Directory,
-) *dagger.Container {
+// Run the complete MLOps pipeline:
+// retrieve data, test, train and export the serving model.
+func (m *ItuMlopsProject) RunAll(source *dagger.Directory) *dagger.Container {
 	return m.Base(source).
 		WithExec([]string{
 			"dvc", "config", "--local", "core.no_scm", "true",
 		}).
 		WithExec([]string{
-			"python", "-m", "vial_classifier.modeling.train",
-		})
-}
-
-// Train, select, promote and export the MLflow model.
-func (m *ItuMlopsProject) ExportModel(
-	source *dagger.Directory,
-) *dagger.Container {
-	return m.Train(source).
-		WithExec([]string{
-			"python", "-m", "vial_classifier.modeling.deployment",
-		})
-}
-
-// Run tests, train the model and export the serving model.
-func (m *ItuMlopsProject) RunAll(
-	source *dagger.Directory,
-) *dagger.Container {
-	return m.Base(source).
-		WithExec([]string{
-			"python", "-m", "pytest", "-v", "tests",
+			"dvc", "pull",
 		}).
 		WithExec([]string{
-			"dvc", "config", "--local", "core.no_scm", "true",
+			"python", "-m", "pytest", "-v", "tests",
 		}).
 		WithExec([]string{
 			"python", "-m", "vial_classifier.modeling.train",
@@ -98,10 +66,8 @@ func (m *ItuMlopsProject) RunAll(
 		})
 }
 
-// Collect training artifacts, serving model and test data from the same run.
-func (m *ItuMlopsProject) CollectArtifacts(
-	source *dagger.Directory,
-) *dagger.Directory {
+// Collect training artifacts, serving model and test data.
+func (m *ItuMlopsProject) CollectArtifacts(source *dagger.Directory) *dagger.Directory {
 	container := m.RunAll(source)
 
 	return dag.Directory().
@@ -119,7 +85,7 @@ func (m *ItuMlopsProject) CollectArtifacts(
 		)
 }
 
-// Validate an exported model inside Linux.
+// Validate the exported model inside the Linux container.
 func (m *ItuMlopsProject) ValidateModel(
 	ctx context.Context,
 	source *dagger.Directory,
