@@ -1,37 +1,13 @@
 package main
 
 import (
-	"bytes"
-	"errors"
+	"encoding/json"
 	"fmt"
-	"image"
 	"os"
 	"path/filepath"
 )
 
 // HELPER FUNCTIONS
-
-// Takes an image folder path (imgDir) and a list of expected filenames
-// Builds the full path for each filename using filepaht.Join
-// Checks with os.Stat wheter that file exists on disk
-// Keeps only the path of file that exist and skips the missing ones
-// Returns the existing file paths
-func loadExistingImages(imgDir string, filenames []string) []string {
-	var found []string
-	for _, name := range filenames {
-		p := filepath.Join(imgDir, name)
-		if checkFileExists(p) {
-			found = append(found, p)
-		}
-	}
-	return found
-}
-
-// Checks that an image name is not empty
-// Returns false for empty strings and true otherwise
-func isValidImageName(name string) bool {
-	return name != ""
-}
 
 // Checks wether filePath points to an existing file and not a missing path or directory
 // Any error from os.Stat (missing, permission denied, path through a file) counts as "no"
@@ -56,28 +32,55 @@ func getAppEnvironment() string {
 	return env
 }
 
-const minImageSize = 64 // width and height must be at least this (the model input is 64x64)
+var requiredOutputs = []string{
+	"models/model",
+	"artifacts/vial_cnn_model.pth",
+	"artifacts/model_results.json",
+	"artifacts/drift_baseline_stats.json",
+	"artifacts/image_statistics.json",
+}
 
-var ErrEmptyImage = errors.New("image is empty")
-
-// Checks that image data is safe to send on to the Python pipeline
-// Rejects: empty data, not a real PNG/JPEG, too small
-// Accepts everything else, because Python resizes to 64x64 anyway
-// Returns nil when the image is fine, otherwise an error that says what is wrong
-func ValidateImage(data []byte) error {
-	// nothing to check if there is no data at all
-	if len(data) == 0 {
-		return ErrEmptyImage
-	}
-
-	// DecodeConfig only reads the header (cheap), so it tells us the type and size
-	// without decoding the whole image. It fails if the data is not a real image
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+// Checks that a path exists and is not empty
+// A file must have a size above 0, a directory must contain at least one entry
+func isNonEmpty(path string) bool {
+	info, err := os.Stat(path)
 	if err != nil {
-		return fmt.Errorf("not a valid image: %w", err)
+		return false
 	}
-	if cfg.Width < minImageSize || cfg.Height < minImageSize {
-		return fmt.Errorf("image too small: %dx%d, min %dx%d", cfg.Width, cfg.Height, minImageSize, minImageSize)
+	if info.IsDir() {
+		entries, err := os.ReadDir(path)
+		return err == nil && len(entries) > 0
+	}
+	return info.Size() > 0
+}
+
+// Returns the entries of required that are missing or empty inside baseDir
+func missingOutputs(baseDir string, required []string) []string {
+	var missing []string
+	for _, rel := range required {
+		if !isNonEmpty(filepath.Join(baseDir, rel)) {
+			missing = append(missing, rel)
+		}
+	}
+	return missing
+}
+
+// Reads a file and returns true only if its content is valid JSON
+func isValidJSONFile(path string) bool {
+	data, err := os.ReadFile(path)
+	return err == nil && json.Valid(data)
+}
+
+// Checks the exported output folder after training
+// Fails if a required output is missing or empty, or if a JSON output is corrupt
+func validateOutputs(baseDir string) error {
+	if missing := missingOutputs(baseDir, requiredOutputs); len(missing) > 0 {
+		return fmt.Errorf("missing or empty outputs: %v", missing)
+	}
+	for _, rel := range requiredOutputs {
+		if filepath.Ext(rel) == ".json" && !isValidJSONFile(filepath.Join(baseDir, rel)) {
+			return fmt.Errorf("invalid JSON output: %s", rel)
+		}
 	}
 	return nil
 }
