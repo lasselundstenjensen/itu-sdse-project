@@ -25,3 +25,24 @@ jobs:
         run: |
           docker ps -a
           docker logs --tail 100 dagger-engine-v0.19.6 || true
+
+
+  publish:
+    name: Build and push image
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: dagger call publish
+        uses: dagger/dagger-for-github@v7
+        with:
+          version: "0.19.6"
+          verb: call
+          args: publish --owner=elenalinares --tag=${{ github.sha }} --username=${{ github.actor }} --token=env://GITHUB_TOKEN
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
