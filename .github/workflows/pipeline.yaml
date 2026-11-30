@@ -1,0 +1,128 @@
+name: Pipeline
+
+# Thin wrapper around the Dagger pipeline (dagger/). GitHub only picks the Dagger
+# function, restores and saves the MLflow state, uploads the model artifact and passes
+# the Azure login details.
+#
+# Pull requests: `check` (lint, type check, Python and Go unit tests). No training.
+# Main: `run`: check, train, compare with the deployed model, validate, and deploy to
+# Azure if the new model is better (or the merged PR has the `hotfix` label, or a
+# manual run asks for it).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force_deploy:
+        description: Deploy even if the model is not better
+        type: boolean
+        default: false
+      reset_registry:
+        description: Start with an empty MLflow registry (when the saved state has expired)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read # download the MLflow state of the previous main run
+  pull-requests: read # read the merged PR's labels
+  id-token: write # log in to Azure with GitHub's OIDC token (no password stored)
+
+# Main runs build on each other's model registry: one at a time, never cancelled.
+# A new push to a pull request cancels its previous run.
+concurrency:
+  group: pipeline-${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DAGGER_VERSION: "0.21.11" # keep in sync with dagger-io in uv.lock
+  GH_TOKEN: ${{ github.token }} # for the gh CLI
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint, type check and unit tests
+        uses: dagger/dagger-for-github@v8.4.1
+        with:
+          version: ${{ env.DAGGER_VERSION }}
+          call: check
+
+  pipeline:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # mlflow-state/ never enters git: each successful main run saves it as an artifact
+      # and the next run restores it, so the new model is compared with the deployed one.
+      # An empty directory means an empty registry.
+      - name: Restore the MLflow state of the last successful main run
+        run: |
+          mkdir -p mlflow-state
+          if [ "${{ inputs.reset_registry }}" = "true" ]; then exit 0; fi
+          run_id=$(gh run list --workflow pipeline.yaml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --name mlflow-state --dir mlflow-state
+          fi
+
+      - name: Check whether the merged pull request has the hotfix label
+        id: hotfix
+        if: github.event_name == 'push'
+        run: |
+          labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[].labels[].name')
+          echo "found=$(grep -qx hotfix <<< "$labels" && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Check, train, compare, validate, deploy if better
+        uses: dagger/dagger-for-github@v8.4.1
+        with:
+          version: ${{ env.DAGGER_VERSION }}
+          call: >-
+            with-azure
+            --registry ${{ vars.AZURE_REGISTRY }}
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP }}
+            --container-app ${{ vars.AZURE_CONTAINER_APP }}
+            --tenant-id ${{ secrets.AZURE_TENANT_ID }}
+            --subscription-id ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+            --client-id ${{ secrets.AZURE_CLIENT_ID }}
+            --oidc-request-url env://ACTIONS_ID_TOKEN_REQUEST_URL
+            --oidc-request-token env://ACTIONS_ID_TOKEN_REQUEST_TOKEN
+            --tag sha-${{ github.sha }}
+            run --state mlflow-state
+            --force-deploy=${{ inputs.force_deploy || steps.hotfix.outputs.found == 'true' }}
+            export --path out
+
+      # Required by the assignment: the exported pyfunc model as the `model` artifact
+      - name: Upload the model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: out/models/model
+          retention-days: 7
+
+      - name: Save the MLflow state for the next run
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-state
+          path: out/mlflow-state
+          retention-days: 90
+
+      # The pipeline's decision, metrics, validation result and deployment
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Pipeline"
+            for f in decision.json artifacts/model_results.json validation/result.json deployment.json; do
+              if [ -f "out/$f" ]; then
+                printf '### %s\n```json\n%s\n```\n' "$f" "$(cat "out/$f")"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -17,9 +17,6 @@ PROJ_ROOT = Path(__file__).resolve().parents[1]
 
 DATA_DIR = PROJ_ROOT / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
-INTERIM_DATA_DIR = DATA_DIR / "interim"
-PROCESSED_DATA_DIR = DATA_DIR / "processed"
-EXTERNAL_DATA_DIR = DATA_DIR / "external"
 
 # Raw images: metadata.csv files are DVC-tracked, the JPEGs are downloaded next to them
 RAW_IMAGES_DIR = RAW_DATA_DIR / "images"
@@ -41,9 +38,6 @@ DRIFT_BASELINE_STATS_PATH = ARTIFACT_DIR / "drift_baseline_stats.json"
 CLASS_NAMES_PATH = ARTIFACT_DIR / "class_names.json"
 IMAGE_STATISTICS_PATH = ARTIFACT_DIR / "image_statistics.json"
 INFERENCE_LOG_PATH = ARTIFACT_DIR / "inference_log.json"
-
-REPORTS_DIR = PROJ_ROOT / "reports"
-FIGURES_DIR = REPORTS_DIR / "figures"
 
 # --- Data source (public Hetzner object store) ---------------------------------
 S3_ENDPOINT = "https://itudsip.hel1.your-objectstorage.com"

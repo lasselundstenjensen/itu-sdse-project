@@ -17,7 +17,6 @@ artifacts/
 mlflow-state/
 models/
 notebooks/
-reports/
 
 # Preserve the small DVC cache holding metadata, but not transient lock files.
 .dvc/tmp/
