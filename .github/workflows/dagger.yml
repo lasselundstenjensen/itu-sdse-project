@@ -33,7 +33,7 @@ jobs:
         uses: actions/upload-artifact@v4.4.0
         with:
           name: model
-          path: model/
+          path: models/
 
   validate:
     name: Validate Model
@@ -45,7 +45,7 @@ jobs:
         uses: actions/download-artifact@v5
         with:
           name: model
-          path: model/
+          path: models/
 
       - name: Run Model Inference Test Action
         uses: lasselundstenjensen/itu-sdse-project-model-validator@main
