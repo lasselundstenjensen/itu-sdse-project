@@ -43,6 +43,11 @@ type functionSpec struct {
 var functions = []functionSpec{
 	{Name: "pipeline", Receiver: "Pipeline", FnName: "", Args: map[string]argumentSpec{"ws": {Required: false, Default: "", Encoding: "string"}, "baseImageAddress": {Required: false, Default: "\"ghcr.io/astral-sh/uv:python3.13-trixie-slim\"", Encoding: "string"}}},
 	{Name: "container", Receiver: "Pipeline", FnName: "Container", Args: map[string]argumentSpec{}},
+	{Name: "deploy", Receiver: "Pipeline", FnName: "Deploy", Args: map[string]argumentSpec{"owner": {Required: true, Default: "", Encoding: "string"}, "tag": {Required: true, Default: "", Encoding: "string"}, "clientId": {Required: false, Default: "", Encoding: "string"}, "clientSecret": {Required: false, Default: "", Encoding: "string"}, "tenantId": {Required: false, Default: "", Encoding: "string"}, "subscriptionId": {Required: false, Default: "", Encoding: "string"}, "azureCliImage": {Required: false, Default: "\"mcr.microsoft.com/azure-cli:latest\"", Encoding: "string"}}},
+	{Name: "export", Receiver: "Pipeline", FnName: "Export", Args: map[string]argumentSpec{"trained": {Required: false, Default: "", Encoding: "string"}}},
+	{Name: "publish", Receiver: "Pipeline", FnName: "Publish", Args: map[string]argumentSpec{"exported": {Required: false, Default: "", Encoding: "string"}, "owner": {Required: true, Default: "", Encoding: "string"}, "tag": {Required: true, Default: "", Encoding: "string"}, "token": {Required: false, Default: "", Encoding: "string"}, "username": {Required: false, Default: "", Encoding: "string"}}},
+	{Name: "servingImage", Receiver: "Pipeline", FnName: "ServingImage", Args: map[string]argumentSpec{"exported": {Required: false, Default: "", Encoding: "string"}}},
+	{Name: "train", Receiver: "Pipeline", FnName: "Train", Args: map[string]argumentSpec{}},
 }
 
 func main() {

@@ -19,6 +19,7 @@ type Container = core.Container
 type Directory = core.Directory
 type ID = core.ID
 type Node = core.Node
+type Secret = core.Secret
 type Workspace = core.Workspace
 type WorkspaceDirectoryOpts = core.WorkspaceDirectoryOpts
 

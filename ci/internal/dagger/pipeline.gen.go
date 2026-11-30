@@ -17,7 +17,9 @@ type Pipeline struct { // pipeline (../../:0:0)
 	refetchID bool
 
 	baseImageAddress *string
+	deploy           *string
 	id               *ID
+	publish          *string
 }
 
 func (r *Pipeline) WithGraphQLQuery(q *querybuilder.Selection) *Pipeline {
@@ -47,6 +49,57 @@ func (r *Pipeline) Container() *Container {
 	q := r.query.Select("container")
 
 	return new(Container).WithGraphQLQuery(q)
+}
+
+// PipelineDeployOpts contains options for Pipeline.Deploy
+type PipelineDeployOpts struct {
+
+	// Default: "mcr.microsoft.com/azure-cli:latest"
+	AzureCliImage string
+}
+
+// Deploy ghcr.io/<owner>/model-serve:<tag> to Azure Container Apps with scripts/azure/deploy.sh.
+//
+// The service principal credentials are passed as secrets, e.g. env://AZURE_CLIENT_SECRET,
+// so they never end up in logs or caches. Returns the deploy script's output (ends with the URL).
+func (r *Pipeline) Deploy(ctx context.Context, owner string, tag string, clientId *Secret, clientSecret *Secret, tenantId *Secret, subscriptionId *Secret, opts ...PipelineDeployOpts) (string, error) {
+	assertNotNil("clientId", clientId)
+	assertNotNil("clientSecret", clientSecret)
+	assertNotNil("tenantId", tenantId)
+	assertNotNil("subscriptionId", subscriptionId)
+	if r.deploy != nil {
+		return *r.deploy, nil
+	}
+	q := r.query.Select("deploy")
+	for i := len(opts) - 1; i >= 0; i-- {
+		// `azureCliImage` optional argument
+		if !querybuilder.IsZeroValue(opts[i].AzureCliImage) {
+			q = q.Arg("azureCliImage", opts[i].AzureCliImage)
+		}
+	}
+	q = q.Arg("owner", owner)
+	q = q.Arg("tag", tag)
+	q = q.Arg("clientId", clientId)
+	q = q.Arg("clientSecret", clientSecret)
+	q = q.Arg("tenantId", tenantId)
+	q = q.Arg("subscriptionId", subscriptionId)
+
+	var response string
+
+	q = q.Bind(&response)
+	return response, q.Execute(ctx)
+}
+
+// Model selection, promotion and export (python -m bsops_the_final.deployment).
+//
+// Takes the output of Train (mlflow-state/ + artifacts/) and returns it with the
+// updated model registry plus models/model, the servable model with version.json.
+func (r *Pipeline) Export(trained *Directory) *Directory {
+	assertNotNil("trained", trained)
+	q := r.query.Select("export")
+	q = q.Arg("trained", trained)
+
+	return new(Directory).WithGraphQLQuery(q)
 }
 
 // A unique identifier for this Pipeline.
@@ -102,6 +155,61 @@ func (r *Pipeline) UnmarshalJSON(bs []byte) error {
 	}
 	*r = Pipeline{query: selectNode(Connect().QueryBuilder(), id, "Pipeline")}
 	return nil
+}
+
+// PipelinePublishOpts contains options for Pipeline.Publish
+type PipelinePublishOpts struct {
+	// Registry username. Defaults to owner; in Actions pass github.actor.
+	Username string
+}
+
+// Push the serving image to ghcr.io/<owner>/model-serve:<tag>. Returns the pushed image reference.
+func (r *Pipeline) Publish(ctx context.Context, exported *Directory, owner string, tag string, token *Secret, opts ...PipelinePublishOpts) (string, error) {
+	assertNotNil("exported", exported)
+	assertNotNil("token", token)
+	if r.publish != nil {
+		return *r.publish, nil
+	}
+	q := r.query.Select("publish")
+	for i := len(opts) - 1; i >= 0; i-- {
+		// `username` optional argument
+		if !querybuilder.IsZeroValue(opts[i].Username) {
+			q = q.Arg("username", opts[i].Username)
+		}
+	}
+	q = q.Arg("exported", exported)
+	q = q.Arg("owner", owner)
+	q = q.Arg("tag", tag)
+	q = q.Arg("token", token)
+
+	var response string
+
+	q = q.Bind(&response)
+	return response, q.Execute(ctx)
+}
+
+// The model-serving image (replaces a Dockerfile): the package, the exported model and
+// the drift baseline. Serves on port 5001 via python -m bsops_the_final.serving.
+//
+// Try it locally: dagger call serving-image --exported=<dir> as-service up --ports 5001:5001
+func (r *Pipeline) ServingImage(exported *Directory) *Container {
+	assertNotNil("exported", exported)
+	q := r.query.Select("servingImage")
+	q = q.Arg("exported", exported)
+
+	return new(Container).WithGraphQLQuery(q)
+}
+
+// Training step function. Load data and preprocess data should be implemented in the future, so that they return a dagger.Directory that can be mounted into the container.
+//
+// Returns everything later stages need, laid out like the project root so it can be
+// mounted straight at /src:
+//   - mlflow-state/  MLflow tracking db + logged models (model selection, promotion, export)
+//   - artifacts/     model_results.json (deployment) and drift_baseline_stats.json (serving)
+func (r *Pipeline) Train() *Directory {
+	q := r.query.Select("train")
+
+	return new(Directory).WithGraphQLQuery(q)
 }
 
 // PipelineOpts contains options for Query.Pipeline

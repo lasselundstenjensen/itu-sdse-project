@@ -11,6 +11,7 @@
 ["","git-sha",["github.com/dagger/sdk-helpers","refs/tags/v1.0.11"],"3be7456c40d9206b648ac44e418f30aa79bc6190"]
 ["","oci-sha",["docker.io/library/alpine:3.22"],"sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"]
 ["","oci-sha",["docker.io/library/golang:1.27-alpine"],"sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280"]
+["","oci-sha",["docker.io/library/python:3.14-slim"],"sha256:22eafb370920ad8b429e0aec3fff433e0669968519f5d60469d83729c138b28b"]
 ["","vanity-url",["https://dagger.io/python/ruff"],"https://github.com/dagger/python/ruff"]
 ["","vanity-url",["https://dagger.io/sdk/go"],"https://github.com/dagger/go-sdk"]
 ["","vanity-url",["https://dagger.io/sdk/helpers"],"https://github.com/dagger/sdk-helpers"]

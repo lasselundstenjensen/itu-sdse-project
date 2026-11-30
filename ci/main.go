@@ -25,7 +25,7 @@ func New(
 		BaseImageAddress: baseImageAddress,
 		Source: ws.Directory("/", dagger.WorkspaceDirectoryOpts{
 			Gitignore: true,
-			Include:   []string{"bsops_the_final/", "tests/", "requirements*.txt", "data/", ".dvc/"},
+			Include:   []string{"bsops_the_final/", "tests/", "requirements*.txt", "data/", ".dvc/", "scripts/", "infra/"},
 			Exclude:   []string{"**/__pycache__", "**/.pytest_cache", ".dvc/cache", ".dvc/tmp", ".dvc/config.local"},
 		}),
 	}
@@ -67,7 +67,12 @@ func (m *Pipeline) LoadData() *dagger.Directory {
 	return container.Directory("/src/data")
 }
 
-// Train runs the training script on the data pulled by LoadData and returns the mlflow-state directory.
+// Train runs the training script on the data pulled by LoadData.
+//
+// Returns everything later stages need, laid out like the project root so it can be
+// mounted straight at /src:
+//   - mlflow-state/  MLflow tracking db + logged models (model selection, promotion, export)
+//   - artifacts/     model_results.json (deployment) and drift_baseline_stats.json (serving)
 func (m *Pipeline) Train(ctx context.Context) (*dagger.Directory, error) {
 	dataDir := m.LoadData()
 
@@ -80,5 +85,7 @@ func (m *Pipeline) Train(ctx context.Context) (*dagger.Directory, error) {
 		return nil, err
 	}
 
-	return ctr.Directory("/src/mlflow-state"), nil
+	return ctr.Directory("/src").Filter(core.DirectoryFilterOpts{
+		Include: []string{"mlflow-state/", "artifacts/"},
+	}), nil
 }
