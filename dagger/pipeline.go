@@ -146,7 +146,7 @@ func Build(ctx context.Context) error {
 	// 12. Prepare integration test container.
 	// Reuse the built image so tests have the same dependencies,
 	// source code, model and artifacts as the serving application.
-		integrationTests := servingImage.
+	integrationTests := servingImage.
 		WithDirectory(
 			filepath.Join(appDir, "tests"),
 			source.Directory("tests"),
@@ -154,6 +154,10 @@ func Build(ctx context.Context) error {
 		WithDirectory(
 			filepath.Join(appDir, "data"),
 			source.Directory("data"),
+		).
+		WithDirectory(
+			filepath.Join(appDir, "data", "test"),
+			testData(client),
 		).
 		WithWorkdir(appDir).
 		WithServiceBinding("server", server).
@@ -221,4 +225,21 @@ func runGoTests() error {
 	cmd.Stderr = os.Stderr
 
 	return cmd.Run()
+}
+
+// Downloads test data inside a container and returns data/test
+func testData(client *dagger.Client) *dagger.Directory {
+	const dataVersion = "v1" // bump to force a re-download
+
+	return client.Container().
+		From("alpine:3.20").
+		WithExec([]string{"apk", "add", "--no-cache", "curl"}).
+		WithEnvVariable("DATA_VERSION", dataVersion).
+		WithWorkdir("/data/test").
+		WithExec([]string{
+			"sh", "-c",
+			"curl -fsSL -O https://YOUR_HETZNER_HOST/path/metadata.csv && " +
+				"curl -fsSL https://YOUR_HETZNER_HOST/path/images.tar.gz | tar xz",
+		}).
+		Directory("/data/test")
 }
