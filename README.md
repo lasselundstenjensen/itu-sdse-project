@@ -16,25 +16,39 @@ GitHub Actions.
 Based on the [Cookiecutter Data Science](https://cookiecutter-data-science.drivendata.org/) template.
 
 ```
+├── .github/workflows
+│   └── pipeline.yaml      <- GitHub Actions: `check` on pull requests, `run` (train + deploy) on main
 ├── Makefile               <- Convenience commands (`make data`, `make train`, `make test`, ...)
 ├── README.md
-├── pyproject.toml         <- Package metadata, dependencies, ruff/pytest config
+├── dagger.json            <- Dagger module definition (the pipeline lives in dagger/)
+├── pyproject.toml         <- Package metadata, dependencies, ruff/pyright/pytest config
 ├── uv.lock                <- Locked dependency versions (uv)
+├── dagger                 <- CI/CD pipeline in Go (Dagger)
+│   ├── main.go            <- The Dagger API only: each function hands over to its subdomain
+│   ├── checks             <- Lint, type check, Python and Go tests (what pull requests run)
+│   ├── training           <- Training image, data download, training (notebook 01)
+│   ├── promotion          <- Compare with Production, validate, decide whether to deploy (notebook 02)
+│   ├── serving            <- Serving image
+│   ├── smoke              <- Smoke tests of a serving image or a deployed app
+│   ├── hosting            <- Publish to Azure Container Registry, deploy to Azure Container Apps
+│   ├── azure              <- Azure login (GitHub OIDC), registry token, app update
+│   ├── pipeline           <- The whole chain (`dagger call run`)
+│   ├── config             <- Settings the packages share (images, paths, port)
+│   └── tests              <- Go tests of the packages (go test)
 ├── data
-│   ├── external           <- Data from third-party sources
-│   ├── interim            <- Intermediate transformed data
-│   ├── processed          <- Final data sets for modeling
 │   └── raw
 │       └── images
 │           ├── train      <- 730 training images; metadata.csv is DVC-tracked
 │           └── test       <- 10 held-out test images; metadata.csv is DVC-tracked
+├── docker
+│   ├── Dockerfile.train        <- Training image
+│   └── Dockerfile.model-serve  <- Serving image (the pipeline adds the model)
 ├── docs                   <- Assignment, dataset documentation, diagrams
-├── infra/digitalocean     <- App Platform spec for the serving container
+├── infra/azure            <- Azure setup guide and Container App spec
 ├── models                 <- Exported MLflow pyfunc model (models/model), not in git
 ├── notebooks              <- Original training/deployment notebooks (reference)
-├── references             <- Data dictionaries, manuals, explanatory material
-├── reports/figures        <- Generated figures
-├── tests                  <- pytest test suite
+├── scripts                <- Pipeline steps: model comparison/promotion and model validation
+├── tests                  <- pytest test suite (Python code)
 └── vial_classifier        <- Source code
     ├── config.py          <- Paths, data source, hyperparameters, serving settings
     ├── dataset.py         <- Download images, Dataset class, stratified split, loaders
@@ -47,11 +61,11 @@ Based on the [Cookiecutter Data Science](https://cookiecutter-data-science.drive
     │   ├── wrapper.py         <- MLflow pyfunc serving wrapper (inference logging)
     │   ├── registry.py        <- Model selection, promotion and export to models/model
     │   └── predict.py         <- Batch inference with the exported model
-    ├── plots.py           <- Report figures (training curves, confusion matrix)
     ├── monitoring
     │   └── drift.py       <- KS-test drift detection over the inference log
     └── serving
-        └── app.py         <- FastAPI app: /health, /invocations, /infer, /version, /drift
+        ├── app.py             <- FastAPI app: /health, /invocations, /infer, /version, /drift
+        └── check_endpoint.py  <- Manual check of a running endpoint
 ```
 
 ## Getting started
