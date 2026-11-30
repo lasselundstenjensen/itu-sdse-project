@@ -48,9 +48,11 @@ func (r Pipeline) MarshalJSON() ([]byte, error) {
 	var concrete struct {
 		BaseImageAddress string
 		Source           *dagger.Directory
+		DataPointers     *dagger.Directory
 	}
 	concrete.BaseImageAddress = r.BaseImageAddress
 	concrete.Source = r.Source
+	concrete.DataPointers = r.DataPointers
 	return json.Marshal(&concrete)
 }
 
@@ -58,6 +60,7 @@ func (r *Pipeline) UnmarshalJSON(bs []byte) error {
 	var concrete struct {
 		BaseImageAddress string
 		Source           *dagger.Directory
+		DataPointers     *dagger.Directory
 	}
 	err := json.Unmarshal(bs, &concrete)
 	if err != nil {
@@ -65,6 +68,7 @@ func (r *Pipeline) UnmarshalJSON(bs []byte) error {
 	}
 	r.BaseImageAddress = concrete.BaseImageAddress
 	r.Source = concrete.Source
+	r.DataPointers = concrete.DataPointers
 	return nil
 }
 
@@ -161,6 +165,13 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 				}
 			}
 			return (*Pipeline).Export(&parent, ctx, trained)
+		case "LoadData":
+			var parent Pipeline
+			err = json.Unmarshal(parentJSON, &parent)
+			if err != nil {
+				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
+			}
+			return (*Pipeline).LoadData(&parent), nil
 		case "Publish":
 			var parent Pipeline
 			err = json.Unmarshal(parentJSON, &parent)

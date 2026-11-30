@@ -157,6 +157,13 @@ func (r *Pipeline) UnmarshalJSON(bs []byte) error {
 	return nil
 }
 
+// Load data from DVC. Assumes that the data is stored in a DVC repository and that the DVC remote is configured.
+func (r *Pipeline) LoadData() *Directory {
+	q := r.query.Select("loadData")
+
+	return new(Directory).WithGraphQLQuery(q)
+}
+
 // PipelinePublishOpts contains options for Pipeline.Publish
 type PipelinePublishOpts struct {
 	// Registry username. Defaults to owner; in Actions pass github.actor.
@@ -200,7 +207,7 @@ func (r *Pipeline) ServingImage(exported *Directory) *Container {
 	return new(Container).WithGraphQLQuery(q)
 }
 
-// Training step function. Load data and preprocess data should be implemented in the future, so that they return a dagger.Directory that can be mounted into the container.
+// Train runs the training script on the data pulled by LoadData.
 //
 // Returns everything later stages need, laid out like the project root so it can be
 // mounted straight at /src:

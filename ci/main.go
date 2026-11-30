@@ -13,6 +13,11 @@ type Pipeline struct {
 
 	// +private
 	Source *dagger.Directory
+
+	// The DVC pointer files (data/**/*.dvc). Loaded separately because .gitignore
+	// ignores /data/, so Source never contains them.
+	// +private
+	DataPointers *dagger.Directory
 }
 
 // Constructor for a new Pipeline. Defines the base image and source directory.
@@ -26,7 +31,12 @@ func New(
 		Source: ws.Directory("/", dagger.WorkspaceDirectoryOpts{
 			Gitignore: true,
 			Include:   []string{"bsops_the_final/", "tests/", "requirements*.txt", "data/", ".dvc/", "scripts/", "infra/"},
-			Exclude:   []string{"**/__pycache__", "**/.pytest_cache", ".dvc/cache", ".dvc/tmp", ".dvc/config.local"},
+			// .dvc/cache is NOT excluded: there is no DVC remote, the metadata CSVs live in the
+			// cache committed to git, and `dvc pull` restores them from there.
+			Exclude: []string{"**/__pycache__", "**/.pytest_cache", ".dvc/tmp", ".dvc/config.local"},
+		}),
+		DataPointers: ws.Directory("/", dagger.WorkspaceDirectoryOpts{
+			Include: []string{"data/**/*.dvc"},
 		}),
 	}
 }
@@ -46,7 +56,7 @@ func (m *Pipeline) Container() *dagger.Container {
 func (m *Pipeline) LoadData() *dagger.Directory {
 	container := m.Container().
 		WithDirectory("/src/bsops_the_final", m.Source.Directory("bsops_the_final")).
-		WithDirectory("/src/data", m.Source.Directory("data")).
+		WithDirectory("/src/data", m.DataPointers.Directory("data")).
 		WithDirectory("/src/.dvc", m.Source.Directory(".dvc")).
 		WithExec([]string{"dvc", "config", "--local", "core.no_scm", "true"}).
 		WithExec([]string{"dvc", "pull",
@@ -54,15 +64,15 @@ func (m *Pipeline) LoadData() *dagger.Directory {
 			"data/test/metadata.csv.dvc",
 			"-v"}).
 		WithExec([]string{"python", "-c", `
-				from bsops_the_final.data.loader import pull_data_from_dvc
+from bsops_the_final.data.loader import pull_data_from_dvc
 
-				pull_data_from_dvc(
-					"data/images/metadata.csv",
-					"data/images/raw",
-					"data/test/metadata.csv",
-					"data/test"
-				)
-				`})
+pull_data_from_dvc(
+    "data/images/metadata.csv",
+    "data/images/raw",
+    "data/test/metadata.csv",
+    "data/test",
+)
+`})
 
 	return container.Directory("/src/data")
 }
