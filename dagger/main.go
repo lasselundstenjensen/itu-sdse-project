@@ -48,6 +48,9 @@ func (m *VialPipeline) Train(
 ) *dagger.Directory {
 	return m.PythonEnv(source).
 		WithExec([]string{"pip", "install", "nbconvert", "ipykernel"}).
+		// .git is not copied into the container, and without it `dvc pull`
+		// refuses to run, so the metadata CSVs would be missing.
+		WithExec([]string{"dvc", "config", "--local", "core.no_scm", "true"}).
 		WithExec([]string{
 			"jupyter", "nbconvert", "--to", "notebook", "--execute",
 			"--ExecutePreprocessor.timeout=-1",
