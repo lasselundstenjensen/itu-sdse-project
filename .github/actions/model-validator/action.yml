@@ -1,0 +1,30 @@
+name: CNN Model Validator
+description: Validate the exported PyTorch CNN and run held-out image inference
+
+runs:
+  using: composite
+  steps:
+    - name: Download exported MLflow model artifact
+      uses: actions/download-artifact@v4
+      with:
+        name: model
+        path: output/models/model
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+        cache: pip
+        cache-dependency-path: .github/actions/model-validator/requirements.txt
+
+    - name: Install model validation dependencies
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: python -m pip install -r .github/actions/model-validator/requirements.txt
+
+    - name: Run CNN artifact and inference validation
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        PYTHONPATH: ${{ github.workspace }}
+      run: python tests/validate_model.py

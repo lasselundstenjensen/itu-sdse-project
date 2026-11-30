@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / "output" / "artifacts"
 MODEL_DIR = ROOT / "output" / "models" / "model"
 TEST_DIR = ROOT / "data" / "test"
+GENERATED_TEST_DIR = ROOT / "output" / "test-data"
 
 
 def validate_artifacts():
@@ -131,7 +132,14 @@ def validate_drift_baseline():
 def validate_inference():
     """Run the exported model on held-out images."""
 
-    metadata_path = TEST_DIR / "metadata.csv"
+    # GitHub Actions supplies the Dagger export under output/test-data. The
+    # Dagger validator also mounts this data at data/test for local runs.
+    test_dir = (
+        GENERATED_TEST_DIR
+        if (GENERATED_TEST_DIR / "metadata.csv").is_file()
+        else TEST_DIR
+    )
+    metadata_path = test_dir / "metadata.csv"
 
     assert metadata_path.is_file(), "Test metadata missing"
 
@@ -146,7 +154,7 @@ def validate_inference():
     predictions = []
 
     for row in rows:
-        image_path = TEST_DIR / row["filename"]
+        image_path = test_dir / row["filename"]
 
         assert image_path.is_file(), f"Missing image: {image_path}"
 
