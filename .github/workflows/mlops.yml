@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-      - feat/mlops-automation
-      - feat/model-validator-action
 
   pull_request:
     branches:
