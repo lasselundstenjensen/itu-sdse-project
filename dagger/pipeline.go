@@ -146,18 +146,33 @@ func Build(ctx context.Context) error {
 	// 12. Prepare integration test container.
 	// Reuse the built image so tests have the same dependencies,
 	// source code, model and artifacts as the serving application.
-	integrationTests := servingImage.
+		integrationTests := servingImage.
 		WithDirectory(
 			filepath.Join(appDir, "tests"),
 			source.Directory("tests"),
 		).
 		WithDirectory(
-			filepath.Join(appDir, "data", "test"),
-			trained.Directory(filepath.Join(appDir, "data", "test")),
+			filepath.Join(appDir, "data"),
+			source.Directory("data"),
 		).
 		WithWorkdir(appDir).
 		WithServiceBinding("server", server).
-		WithEnvVariable("API_URL", "http://server:8000")
+		WithEnvVariable("API_URL", "http://server:8000").
+		// Wait until the scoring server behind FastAPI is ready.
+		WithExec([]string{
+			"python", "-c", `
+import time, urllib.request, sys
+for _ in range(60):
+    try:
+        if urllib.request.urlopen("http://server:8000/health", timeout=2).status == 200:
+            sys.exit(0)
+    except Exception:
+        pass
+    time.sleep(1)
+print("server never became healthy")
+sys.exit(1)
+`,
+		})
 
 	// Data check
 
