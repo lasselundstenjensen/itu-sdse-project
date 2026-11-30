@@ -15,14 +15,12 @@ runs:
       with:
         python-version: "3.13"
         cache: pip
-        cache-dependency-path: docker/requirements.txt
+        cache-dependency-path: .github/actions/model-validator/requirements.txt
 
     - name: Install model validation dependencies
       shell: bash
       working-directory: ${{ github.workspace }}
-      run: |
-        python -m pip install -r docker/requirements.txt
-        python -m pip install -e .
+      run: python -m pip install -r .github/actions/model-validator/requirements.txt
 
     - name: Run CNN artifact and inference validation
       shell: bash
