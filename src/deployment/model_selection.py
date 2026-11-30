@@ -24,6 +24,7 @@ def main():
     with open(model_results_path, "r") as f:
         model_results = json.load(f)
     pprint(model_results["classification_report"])
+    return experiment_best
 
 if __name__ == "__main__":
     main()
