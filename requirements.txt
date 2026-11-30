@@ -10,3 +10,4 @@ scipy
 pillow
 requests
 pytest
+httpx2
