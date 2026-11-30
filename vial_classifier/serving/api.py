@@ -137,15 +137,23 @@ def version():
 async def invocations(request: Request):
     """Forward the request body unchanged to MLflow's scoring server."""
     body = await request.body()
+    content_type = request.headers.get("content-type", "application/json")
+
+    if content_type.split(";")[0].strip().lower() in ("image/jpeg", "image/png"):
+        import base64
+
+        encoded_image = base64.b64encode(body).decode("utf-8")
+        body = json.dumps({
+            "inputs": {
+                "instances": [encoded_image]
+            }
+        }).encode("utf-8")
+        content_type = "application/json"
+        
     upstream_request = urllib.request.Request(
         f"http://{upstream_host}:{upstream_port}/invocations",
         data=body,
-        headers={
-            "Content-Type": request.headers.get(
-                "content-type",
-                "application/json",
-            )
-        },
+        headers={"Content-Type": content_type},
         method="POST",
     )
 
