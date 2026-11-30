@@ -21,3 +21,4 @@ mlflow-state/
 # Downloaded test images
 data/test/*.jpg
 data/test/*.png
+output/
