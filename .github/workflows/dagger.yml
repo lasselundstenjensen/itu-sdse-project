@@ -51,12 +51,12 @@ jobs:
         uses: lasselundstenjensen/itu-sdse-project-model-validator@main
 
 
-  deploy:
-    name: Deploy Model
-    needs: validate
-    runs-on: ubuntu-latest
+  # deploy:
+  #   name: Deploy Model
+  #   needs: validate
+  #   runs-on: ubuntu-latest
 
-    steps:
-      - name: 
-        uses: 
+  #   steps:
+  #     - name: 
+  #       uses: 
     
