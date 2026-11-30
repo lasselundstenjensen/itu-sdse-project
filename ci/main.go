@@ -53,8 +53,16 @@ func (m *Pipeline) LoadData() *dagger.Directory {
 			"data/images/metadata.csv.dvc",
 			"data/test/metadata.csv.dvc",
 			"-v"}).
-		WithExec([]string{"python", "-c",
-			"from bsops_the_final.data.data import pull_data_from_dvc; pull_data_from_dvc()"})
+		WithExec([]string{"python", "-c", `
+				from bsops_the_final.data.loader import pull_data_from_dvc
+
+				pull_data_from_dvc(
+					"data/images/metadata.csv",
+					"data/images/raw",
+					"data/test/metadata.csv",
+					"data/test"
+				)
+				`})
 
 	return container.Directory("/src/data")
 }
@@ -75,10 +83,10 @@ func (m *Pipeline) PreprocessData() *dagger.Directory {
 		WithExec([]string{"python", "-c", `
 import csv
 from pathlib import Path
-from bsops_the_final.data.data import load_image_dataset
+from bsops_the_final.data.loader import load_image_dataset
 from bsops_the_final.data.dataset import split_dataset
 
-train, val, test = split_dataset(load_image_dataset())
+train, val, test = split_dataset(load_image_dataset("data/images/raw", "data/images/metadata.csv"))
 
 out = Path("data/processed")
 out.mkdir(parents=True, exist_ok=True)
