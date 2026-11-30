@@ -77,6 +77,13 @@ jobs:
 
           test -s models/model/requirements.txt
           test -s artifacts/drift_baseline_stats.json
+          
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}    
 
       - name: Build model-serving Docker image
         run: |
