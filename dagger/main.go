@@ -9,38 +9,33 @@ import (
 type ItuMlopsProject struct{}
 
 // Create the Python environment for the MLOps pipeline.
-func (m *ItuMlopsProject) Base(
-	source *dagger.Directory,
-) *dagger.Container {
+func (m *ItuMlopsProject) Base(source *dagger.Directory) *dagger.Container {
 	return dag.Container().
 		From("python:3.13-slim").
 		WithWorkdir("/app").
 		WithEnvVariable("PYTHONUNBUFFERED", "1").
 		WithEnvVariable("PYTHONDONTWRITEBYTECODE", "1").
-		WithDirectory("/app", source,
-			dagger.ContainerWithDirectoryOpts{
-
-				Exclude: []string{
-					".git",
-					".env",
-					".env.*",
-					".venv",
-					"__pycache__",
-					".pytest_cache",
-					"data/images/raw",
-					"data/images/metadata.csv",
-					"data/test/metadata.csv",
-					"data/test/*.jpg",
-					"data/test/*.png",
-					"artifacts",
-					"models",
-					"mlflow-state",
-					"output",
-				},
-			}).
+		WithDirectory("/app", source, dagger.ContainerWithDirectoryOpts{
+			Exclude: []string{
+				".git",
+				".env",
+				".env.*",
+				".venv",
+				"__pycache__",
+				".pytest_cache",
+				"data/images/raw",
+				"data/images/metadata.csv",
+				"data/test/metadata.csv",
+				"data/test/*.jpg",
+				"data/test/*.png",
+				"artifacts",
+				"models",
+				"mlflow-state",
+				"output",
+			},
+		}).
 		WithExec([]string{
-			"python", "-m", "pip", "install",
-			"--upgrade", "pip",
+			"python", "-m", "pip", "install", "--upgrade", "pip",
 		}).
 		WithExec([]string{
 			"python", "-m", "pip", "install",
@@ -80,8 +75,7 @@ func (m *ItuMlopsProject) ExportModel(
 ) *dagger.Container {
 	return m.Train(source).
 		WithExec([]string{
-			"python", "-m",
-			"vial_classifier.modeling.deployment",
+			"python", "-m", "vial_classifier.modeling.deployment",
 		})
 }
 
@@ -104,7 +98,7 @@ func (m *ItuMlopsProject) RunAll(
 		})
 }
 
-// Collect training artifacts and the serving model from the same run.
+// Collect training artifacts, serving model and test data from the same run.
 func (m *ItuMlopsProject) CollectArtifacts(
 	source *dagger.Directory,
 ) *dagger.Directory {
@@ -118,5 +112,25 @@ func (m *ItuMlopsProject) CollectArtifacts(
 		WithDirectory(
 			"models/model",
 			container.Directory("/app/models/model"),
+		).
+		WithDirectory(
+			"test-data",
+			container.Directory("/app/data/test"),
 		)
+}
+
+// Validate an exported model inside Linux.
+func (m *ItuMlopsProject) ValidateModel(
+	ctx context.Context,
+	source *dagger.Directory,
+	generated *dagger.Directory,
+	testData *dagger.Directory,
+) (string, error) {
+	return m.Base(source).
+		WithDirectory("/app/output", generated).
+		WithDirectory("/app/data/test", testData).
+		WithExec([]string{
+			"python", "tests/validate_model.py",
+		}).
+		Stdout(ctx)
 }
