@@ -5,8 +5,7 @@ import mlflow
 import torch
 import torch.nn as nn
 
-from reestructured.evaluate import evaluate_cnn_model, tune_threshold
-
+from src.modeling.evaluate import evaluate_cnn_model, tune_threshold
 
 class FakeModel(nn.Module):
     """Returns its input as the logits, so we control the predictions."""
