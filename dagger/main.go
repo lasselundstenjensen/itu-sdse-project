@@ -236,7 +236,7 @@ func (m *VialPipeline) WithAzure(
 }
 
 // Build the serving image (linux/amd64), smoke-test it and push it to ACR. Returns the
-// pushed image reference including its digest.
+// pushed image as repository@digest (the form Container Apps accepts).
 // +cache="never"
 func (m *VialPipeline) Publish(
 	ctx context.Context,

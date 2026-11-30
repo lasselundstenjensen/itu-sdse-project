@@ -27,6 +27,8 @@ Students subscription.
 
 URL: https://bkk-zrt.whitedesert-e136af64.swedencentral.azurecontainerapps.io
 
+The AcrPull role alone is not enough: the app also needs a **registry entry** saying which identity to pull from `bkkzrtacr` with (portal → bkk-zrt → Containers → Edit and deploy → container → Image source _Azure Container Registry_, Authentication _Managed identity_, Identity _bkk-zrt-pull_).
+
 ## GitHub settings
 
 Repository → **Settings → Secrets and variables → Actions**:
@@ -56,6 +58,8 @@ describes.
 - **`AADSTS700213` (no matching federated identity record):** the token's subject does not
   match the federated credential. The error message shows the subject GitHub sent; the
   credential only trusts runs on `main`.
+- **`BuildFailed: Authentication failed when pulling container image`:** the app has no registry entry for `bkkzrtacr` (see above), even if `bkk-zrt-pull` has AcrPull.
+- **`BuildFailed: Failed to map artifact version to a build request`:** the image reference had both a tag and a digest (`repo:tag@sha256:…`). Container Apps accepts only one; the pipeline deploys `repo@sha256:…`.
 - **The deploy succeeds but the live smoke test fails:** look at the app's logs (portal →
   bkk-zrt → Monitoring → Log stream, or `az containerapp logs show -g bkk-zrt -n bkk-zrt`).
   Single revision mode keeps the old revision serving until the new one is healthy.
