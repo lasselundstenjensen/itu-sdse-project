@@ -30,19 +30,60 @@ type Entrypoint implements ModuleEntrypoint {
 
   pub types: [TypeDef!]! {
     [
-      typeDef.withObject("Pipeline", sourceMap: sourceMap("main.go", 9, 6))
+      typeDef.withObject("Pipeline", sourceMap: sourceMap("main.go", 10, 6))
         .withFunction(
           function("Container", typeDef.withObject("Container"))
             .withDescription("Base container for the pipeline. Installs dependencies from requirements.txt and sets the working directory to /src.")
-            .withSourceMap(sourceMap("main.go", 34, 1))
+            .withSourceMap(sourceMap("main.go", 35, 1))
         )
-        .withField("BaseImageAddress", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Image the build runs on.", sourceMap: sourceMap("main.go", 11, 2))
+        .withFunction(
+          function("Deploy", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withDescription("Deploy ghcr.io/<owner>/model-serve:<tag> to Azure Container Apps with scripts/azure/deploy.sh.\n\nThe service principal credentials are passed as secrets, e.g. env://AZURE_CLIENT_SECRET,\nso they never end up in logs or caches. Returns the deploy script's output (ends with the URL).")
+            .withCachePolicy(FunctionCachePolicy.Never)
+            .withSourceMap(sourceMap("deploy.go", 92, 1))
+            .withArg("owner", typeDef.withKind(TypeDefKind.STRING_KIND), description: "GitHub user or org that owns the image (lowercased automatically).", sourceMap: sourceMap("deploy.go", 95, 2))
+            .withArg("tag", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Image tag to deploy (must already be published and public).", sourceMap: sourceMap("deploy.go", 97, 2))
+            .withArg("clientId", typeDef.withObject("Secret"), sourceMap: sourceMap("deploy.go", 98, 2))
+            .withArg("clientSecret", typeDef.withObject("Secret"), sourceMap: sourceMap("deploy.go", 99, 2))
+            .withArg("tenantId", typeDef.withObject("Secret"), sourceMap: sourceMap("deploy.go", 100, 2))
+            .withArg("subscriptionId", typeDef.withObject("Secret"), sourceMap: sourceMap("deploy.go", 101, 2))
+            .withArg("azureCliImage", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"mcr.microsoft.com/azure-cli:latest\"" :: Dagger.JSON!), sourceMap: sourceMap("deploy.go", 103, 2))
+        )
+        .withFunction(
+          function("Export", typeDef.withObject("Directory"))
+            .withDescription("Model selection, promotion and export (python -m bsops_the_final.deployment).\n\nTakes the output of Train (mlflow-state/ + artifacts/) and returns it with the\nupdated model registry plus models/model, the servable model with version.json.")
+            .withSourceMap(sourceMap("deploy.go", 24, 1))
+            .withArg("trained", typeDef.withObject("Directory"), description: "Output of Train: a directory holding mlflow-state/ and artifacts/.", sourceMap: sourceMap("deploy.go", 27, 2))
+        )
+        .withFunction(
+          function("Publish", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withDescription("Push the serving image to ghcr.io/<owner>/model-serve:<tag>. Returns the pushed image reference.")
+            .withCachePolicy(FunctionCachePolicy.Never)
+            .withSourceMap(sourceMap("deploy.go", 63, 1))
+            .withArg("exported", typeDef.withObject("Directory"), description: "Output of Export (see ServingImage).", sourceMap: sourceMap("deploy.go", 66, 2))
+            .withArg("owner", typeDef.withKind(TypeDefKind.STRING_KIND), description: "GitHub user or org that owns the package (lowercased automatically).", sourceMap: sourceMap("deploy.go", 68, 2))
+            .withArg("tag", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Image tag, e.g. the commit SHA.", sourceMap: sourceMap("deploy.go", 70, 2))
+            .withArg("token", typeDef.withObject("Secret"), description: "Token with write:packages (GITHUB_TOKEN in Actions), e.g. env://GITHUB_TOKEN.", sourceMap: sourceMap("deploy.go", 72, 2))
+            .withArg("username", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "Registry username. Defaults to owner; in Actions pass github.actor.", sourceMap: sourceMap("deploy.go", 75, 2))
+        )
+        .withFunction(
+          function("ServingImage", typeDef.withObject("Container"))
+            .withDescription("The model-serving image (replaces a Dockerfile): the package, the exported model and\nthe drift baseline. Serves on port 5001 via python -m bsops_the_final.serving.\n\nTry it locally: dagger call serving-image --exported=<dir> as-service up --ports 5001:5001")
+            .withSourceMap(sourceMap("deploy.go", 47, 1))
+            .withArg("exported", typeDef.withObject("Directory"), description: "Output of Export: a directory holding models/model and artifacts/drift_baseline_stats.json.", sourceMap: sourceMap("deploy.go", 49, 2))
+        )
+        .withFunction(
+          function("Train", typeDef.withObject("Directory"))
+            .withDescription("Training step function. Load data and preprocess data should be implemented in the future, so that they return a dagger.Directory that can be mounted into the container.\n\nReturns everything later stages need, laid out like the project root so it can be\nmounted straight at /src:\n  - mlflow-state/  MLflow tracking db + logged models (model selection, promotion, export)\n  - artifacts/     model_results.json (deployment) and drift_baseline_stats.json (serving)")
+            .withSourceMap(sourceMap("main.go", 51, 1))
+        )
+        .withField("BaseImageAddress", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Image the build runs on.", sourceMap: sourceMap("main.go", 12, 2))
         .withConstructor(
           function("", typeDef.withObject("Pipeline"))
             .withDescription("Constructor for a new Pipeline. Defines the base image and source directory.")
-            .withSourceMap(sourceMap("main.go", 18, 1))
-            .withArg("ws", typeDef.withObject("Workspace"), sourceMap: sourceMap("main.go", 19, 2))
-            .withArg("baseImageAddress", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"ghcr.io/astral-sh/uv:python3.13-trixie-slim\"" :: Dagger.JSON!), sourceMap: sourceMap("main.go", 21, 2))
+            .withSourceMap(sourceMap("main.go", 19, 1))
+            .withArg("ws", typeDef.withObject("Workspace"), sourceMap: sourceMap("main.go", 20, 2))
+            .withArg("baseImageAddress", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"ghcr.io/astral-sh/uv:python3.13-trixie-slim\"" :: Dagger.JSON!), sourceMap: sourceMap("main.go", 22, 2))
         )
     ]
   }

@@ -67,7 +67,7 @@ fi
 RENDERED_ARG="$RENDERED"
 command -v cygpath >/dev/null 2>&1 && RENDERED_ARG="$(cygpath -w "$RENDERED")"
 
-"$HERE/login.sh"
+bash "$HERE/login.sh"   # via bash: the exec bit may not survive (e.g. checkouts on Windows)
 
 az extension show --name containerapp >/dev/null 2>&1 \
   || az extension add --name containerapp --upgrade --only-show-errors

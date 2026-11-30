@@ -25,7 +25,7 @@ func New(
 		BaseImageAddress: baseImageAddress,
 		Source: ws.Directory("/", dagger.WorkspaceDirectoryOpts{
 			Gitignore: true,
-			Include:   []string{"bsops_the_final/", "tests/", "requirements*.txt", "data/", ".dvc/"},
+			Include:   []string{"bsops_the_final/", "tests/", "requirements*.txt", "data/", ".dvc/", "scripts/", "infra/"},
 			Exclude:   []string{"**/__pycache__", "**/.pytest_cache", ".dvc/cache", ".dvc/tmp", ".dvc/config.local"},
 		}),
 	}
