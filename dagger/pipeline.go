@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -165,7 +164,7 @@ func Build(ctx context.Context) error {
 	if _, err := integrationTests.
 		WithExec([]string{
 			"python", "-m", "pytest", "-v",
-			"tests/test_endpoint.py",
+			"tests/test_endpoints.py",
 		}).
 		Sync(ctx); err != nil {
 		return fmt.Errorf("API endpoint integration test: %w", err)
