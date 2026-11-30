@@ -61,6 +61,6 @@ jobs:
       - name: Validate exported model
         uses: dagger/dagger-for-github@v8.4.0
         with:
-          version: "v0.21.11"
+          version: "v0.21.9"
           verb: call
           args: validate-model --source=. --generated=./output --test-data=./output/test-data
