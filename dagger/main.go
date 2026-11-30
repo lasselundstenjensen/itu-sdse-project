@@ -65,3 +65,26 @@ func (m *VialPipeline) PythonEnv(
 		// so both go on the import path until the layout is unified.
 		WithEnvVariable("PYTHONPATH", "/src/src:/src")
 }
+
+// Build the serving image from the Dockerfile and push it to GitHub Container Registry
+func (m *VialPipeline) Publish(
+	ctx context.Context,
+	// Project root.
+	// +defaultPath="/"
+	// +ignore=[".git", ".venv", "**/__pycache__", "**/*.egg-info", "data/images/raw", "data/test/*.jpg", "artifacts", "mlflow-state", "models"]
+	source *dagger.Directory,
+	// Registry owner, lowercase (ghcr.io/<owner>/model-serve)
+	owner string,
+	// Image tag, for example the commit SHA
+	tag string,
+	// GitHub username used to log in to ghcr.io
+	username string,
+	// Token that is allowed to write packages
+	token *dagger.Secret,
+) (string, error) {
+	address := "ghcr.io/" + owner + "/model-serve:" + tag
+	return source.
+		DockerBuild().
+		WithRegistryAuth("ghcr.io", username, token).
+		Publish(ctx, address)
+}
