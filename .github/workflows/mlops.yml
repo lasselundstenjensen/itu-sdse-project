@@ -1,0 +1,58 @@
+name: MLOps Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - feat/mlops-automation
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mlops:
+    name: Test, Train and Export Model
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Dagger MLOps pipeline
+        uses: dagger/dagger-for-github@v8.4.0
+        with:
+          version: "v0.21.11"
+          verb: call
+          args: collect-artifacts --source=. export --path=./output
+
+      - name: Verify generated artifacts
+        run: |
+          test -s output/artifacts/vial_cnn_model.pth
+          test -s output/artifacts/model_results.json
+          test -s output/artifacts/drift_baseline_stats.json
+          test -s output/artifacts/class_names.json
+          test -s output/artifacts/image_statistics.json
+          test -s output/models/model/MLmodel
+          test -s output/models/model/python_model.pkl
+          test -s output/models/model/version.json
+
+      - name: Upload MLflow model
+        uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: output/models/model/
+          if-no-files-found: error
+
+      - name: Upload training artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-artifacts
+          path: output/artifacts/
+          if-no-files-found: error
