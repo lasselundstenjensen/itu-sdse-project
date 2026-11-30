@@ -31,7 +31,7 @@ def test_endpoint():
 
     print(r.status_code, r.text)
     assert r.status_code == 200
-    assert r.json is not None
+    assert r.json() is not None
 
 if __name__ == "__main__":
     test_endpoint()
