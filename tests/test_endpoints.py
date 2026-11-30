@@ -4,7 +4,9 @@ from pathlib import Path
 import pytest
 import requests
 
-API_URL = "http://localhost:8000"
+import os
+
+API_URL = os.getenv("API_URL", "http://localhost:8000")
 
 
 def container_is_up():
