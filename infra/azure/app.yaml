@@ -17,10 +17,10 @@
 #   az containerapp create -g __RESOURCE_GROUP__ --yaml azure-app.yml
 #   (use `az containerapp update ... --yaml` for later changes)
 
-name: mlops-itu-jtk
+name: mlops-itu-noflops
 type: Microsoft.App/containerApps
 # Frankfurt equivalent of fra1. Must match the environment's region.
-location: Norway East
+location: Germany West Central
 
 properties:
   managedEnvironmentId: /subscriptions/__SUBSCRIPTION_ID__/resourceGroups/__RESOURCE_GROUP__/providers/Microsoft.App/managedEnvironments/__ENVIRONMENT__

@@ -5,6 +5,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+	"strings"
 
 	"dagger.io/dagger"
 )
@@ -62,18 +64,37 @@ func Pipeline(ctx context.Context) error {
 		return err
 	}
 
-    // Stage 3: Model Selection
-    selection := train.WithExec([]string{"uv", "run", "python", "-m", "source_code.modeling.model_selection"})
-    if _, err := selection.Directory("models").Export(ctx, "models"); err != nil {
-        return err
-    }
+	// Stage 3: Model Selection
+	selection := train.WithExec([]string{"uv", "run", "python", "-m", "source_code.modeling.model_selection"})
+	if _, err := selection.Directory("models").Export(ctx, "models"); err != nil {
+		return err
+	}
 
-	// Stage 4: Deployment
-	deploy := selection.WithExec([]string{"uv", "run", "python", "-m", "source_code.modeling.deploy"})
-	// we dont save anythin so using Sync here ()
-    if _, err := deploy.Sync(ctx); err!=nil {
-        return err
-    }
+	// Stage 4: Deploy
+	deploy := selection.
+		WithExposedPort(5001).
+		WithEntrypoint([]string{"uv", "run", "--no-sync", "python", "-m", "source_code.modeling.deploy"})
+
+	if os.Getenv("GITHUB_EVENT_NAME") == "push" {
+		secret := client.SetSecret("ghcr-token", os.Getenv("GITHUB_TOKEN"))
+		owner := strings.ToLower(os.Getenv("GITHUB_REPOSITORY_OWNER"))
+		ref := fmt.Sprintf("ghcr.io/%s/model-serve:%s", owner, os.Getenv("GITHUB_SHA"))
+
+		addr, err := deploy.
+			WithRegistryAuth("ghcr.io", os.Getenv("GITHUB_ACTOR"), secret).
+			Publish(ctx, ref)
+		if err != nil {
+			return err
+		}
+		fmt.Println("published", addr)
+	} else {
+		// if not a push on main: no deploy, just check it runs
+		// TALK ABOUT THIS, DO WE WANT IT ?
+		if _, err := deploy.Sync(ctx); err != nil {
+			return err
+		}
+	}
 
 	return nil
+
 }

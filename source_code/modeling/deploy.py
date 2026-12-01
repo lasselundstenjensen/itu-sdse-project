@@ -15,9 +15,9 @@ import numpy as np
 from pathlib import Path
 import json
 
-
 from source_code.config import (
     model_path,
+    experiment_name,
     upstream_port,
     upstream_host,
     inference_log_path,
@@ -292,6 +292,7 @@ def drift(days: int = Query(default=drift_default_days, ge=1)):
 
 
 def main():
+
     global scoring_proc
     scoring_proc = _start_scoring_server()
 
