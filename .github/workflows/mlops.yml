@@ -1,0 +1,139 @@
+
+name: MLOps Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  mlops:
+    name: Test, Train, Export and Validate Model
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Stage 1: Run the Dagger MLOps pipeline
+      - name: Run Dagger MLOps pipeline
+        uses: dagger/dagger-for-github@v8.4.0
+        with:
+          version: "v0.21.9"
+          verb: call
+          args: collect-artifacts --source=. export --path=./output
+
+      # Stage 2: Verify generated artifacts
+      - name: Verify generated artifacts
+        run: |
+          test -s output/artifacts/vial_cnn_model.pth
+          test -s output/artifacts/model_results.json
+          test -s output/artifacts/drift_baseline_stats.json
+          test -s output/artifacts/class_names.json
+          test -s output/artifacts/image_statistics.json
+          test -s output/models/model/MLmodel
+          test -s output/models/model/python_model.pkl
+          test -s output/models/model/version.json
+          test -s output/test-data/metadata.csv
+
+      # Stage 3: Upload MLflow model
+      - name: Upload MLflow model
+        uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: output/models/model/
+          if-no-files-found: error
+
+      # Stage 4: Upload training artifacts
+      - name: Upload training artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-artifacts
+          path: output/artifacts/
+          if-no-files-found: error
+
+      # Stage 5: Validate exported model
+      - name: Validate exported model
+        uses: dagger/dagger-for-github@v8.4.0
+        with:
+          version: "v0.21.9"
+          verb: call
+          args: validate-model --source=. --generated=./output --test-data=./output/test-data
+
+      - name: Validate CNN with the adapted Model Validator Action
+        uses: ./.github/actions/model-validator
+
+      # Stage 6: Build serving image on pull requests
+      - name: Build serving image with Dagger (PR)
+        if: github.event_name == 'pull_request'
+        uses: dagger/dagger-for-github@v8.4.0
+        with:
+          version: "v0.21.9"
+          verb: call
+          args: build-model-image --source=. --generated=./output sync
+
+      # Stage 7: Publish serving image to GHCR on main
+      - name: Publish serving image with Dagger (main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: dagger/dagger-for-github@v8.4.0
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          version: "v0.21.9"
+          verb: call
+          args: >-
+            publish-model-image
+            --source=.
+            --generated=./output
+            --image-name=ghcr.io/${{ github.repository_owner }}/model-serve
+            --commit-sha=${{ github.sha }}
+            --username=${{ github.actor }}
+            --token=env://GHCR_TOKEN
+            --latest=true
+
+      # Stage 8: Log in to Azure
+      - name: Log in to Azure
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: azure/login@v3
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      # Stage 9: Deploy the new image to Azure Container Apps
+      - name: Deploy to Azure Container Apps
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          az extension add --name containerapp --upgrade
+
+          az containerapp update \
+            --name mlops-itu-jtk \
+            --resource-group mlops-itu-rg \
+            --image ghcr.io/${{ github.repository_owner }}/model-serve:${{ github.sha }} \
+
+      # Stage 10: Check that the deployed app is healthy
+      - name: Check the deployed app
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          FQDN=$(az containerapp show \
+            --name mlops-itu-jtk \
+            --resource-group mlops-itu-rg \
+            --query properties.configuration.ingress.fqdn \
+            -o tsv)
+
+          echo "Checking deployed application at https://$FQDN"
+
+          curl --fail \
+            --retry 12 \
+            --retry-delay 10 \
+            --retry-connrefused \
+            "https://$FQDN/health"
