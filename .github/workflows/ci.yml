@@ -82,7 +82,7 @@ jobs:
               ./infra/azure/app.yaml > /tmp/app.rendered.yml
 
             az containerapp create \
-              --name mlops-itu-env \
+              --name $APP \
               --resource-group $RG \
               --yaml /tmp/app.rendered.yml  
           fi
