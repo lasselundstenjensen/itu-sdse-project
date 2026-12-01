@@ -219,7 +219,7 @@ def export_drift_baseline(client, version, export_dir=EXPORT_DIR, model_name=MOD
     path = mlflow.artifacts.download_artifacts(
         run_id=run_id,
         artifact_path="drift_detection/drift_baseline_stats.json",
-        dst_path=str(export_dir),
+        dst_path=str(Path(export_dir) / "drift_detection"),
     )
     print(f"  Drift baseline exported to: {path}")
 
