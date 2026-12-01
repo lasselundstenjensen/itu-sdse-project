@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -45,10 +44,9 @@ func (m *ItuMlopsProject) Base(source *dagger.Directory) *dagger.Container {
 		})
 }
 
-// Run the complete MLOps pipeline:
-// retrieve data, test, train and export the serving model.
-func (m *ItuMlopsProject) RunAll(source *dagger.Directory) *dagger.Container {
-	return m.Base(source).
+// Train the CNN and return the artifacts and state needed by deployment.
+func (m *ItuMlopsProject) Train(source *dagger.Directory) *dagger.Directory {
+	container := m.Base(source).
 		WithExec([]string{
 			"dvc", "config", "--local", "core.no_scm", "true",
 		}).
@@ -60,15 +58,7 @@ func (m *ItuMlopsProject) RunAll(source *dagger.Directory) *dagger.Container {
 		}).
 		WithExec([]string{
 			"python", "-m", "vial_classifier.modeling.train",
-		}).
-		WithExec([]string{
-			"python", "-m", "vial_classifier.modeling.deployment",
 		})
-}
-
-// Collect training artifacts, serving model and test data.
-func (m *ItuMlopsProject) CollectArtifacts(source *dagger.Directory) *dagger.Directory {
-	container := m.RunAll(source)
 
 	return dag.Directory().
 		WithDirectory(
@@ -76,12 +66,50 @@ func (m *ItuMlopsProject) CollectArtifacts(source *dagger.Directory) *dagger.Dir
 			container.Directory("/app/artifacts"),
 		).
 		WithDirectory(
+			"mlflow-state",
+			container.Directory("/app/mlflow-state"),
+		).
+		WithDirectory(
+			"data/test",
+			container.Directory("/app/data/test"),
+		)
+}
+
+// Deploy the model represented by the training artifacts without retraining.
+func (m *ItuMlopsProject) Deploy(
+	source *dagger.Directory,
+	trained *dagger.Directory,
+) *dagger.Directory {
+	container := m.Base(source).
+		WithDirectory("/app/artifacts", trained.Directory("artifacts")).
+		WithDirectory("/app/mlflow-state", trained.Directory("mlflow-state")).
+		WithExec([]string{
+			"python", "-m", "vial_classifier.modeling.deployment",
+		})
+
+	return dag.Directory().WithDirectory(
+		"models/model",
+		container.Directory("/app/models/model"),
+	)
+}
+
+// Collect training artifacts, serving model and held-out test data.
+func (m *ItuMlopsProject) CollectArtifacts(source *dagger.Directory) *dagger.Directory {
+	trained := m.Train(source)
+	deployed := m.Deploy(source, trained)
+
+	return dag.Directory().
+		WithDirectory(
+			"artifacts",
+			trained.Directory("artifacts"),
+		).
+		WithDirectory(
 			"models/model",
-			container.Directory("/app/models/model"),
+			deployed.Directory("models/model"),
 		).
 		WithDirectory(
 			"test-data",
-			container.Directory("/app/data/test"),
+			trained.Directory("data/test"),
 		)
 }
 
