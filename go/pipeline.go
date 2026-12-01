@@ -57,6 +57,21 @@ func Build(ctx context.Context) error {
 		}).
 		WithExec([]string{"pip", "install", "-e", ".[dev]"})
 
-	_, err = python.Sync(ctx)
+	python = python.
+		WithExec([]string{"git", "config", "--global", "--add", "safe.directory", "*"}).
+		WithExec([]string{"dvc", "pull"}).
+		WithExec([]string{"python", "-m", "vial_classifier.dataset"})
+
+	python = python.
+		WithExec([]string{"pytest", "-v"})
+
+	python = python.
+		WithExec([]string{"python", "-m", "vial_classifier.modeling.train"}).
+		WithExec([]string{"python", "-m", "vial_classifier.modeling.export"})
+
+	if _, err = python.Directory("models/model").Export(ctx, "../models/model"); err != nil {
+		return err
+	}
+	_, err = python.Directory("artifacts").Export(ctx, "../artifacts")
 	return err
 }
