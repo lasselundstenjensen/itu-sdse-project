@@ -196,3 +196,7 @@ mlflow-state/
 
 # Azure service principal credentials (scripts/azure/bootstrap-sp.sh)
 .env.azure
+
+# Pipeline outputs
+/out/
+/exported/

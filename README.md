@@ -58,4 +58,13 @@ ITU BDS MLOPS'25 - Final Project
 ```
 
 --------
+dagger call train export --path ./out
+dagger call export --trained ./out export --path ./exported
+dagger call serving-image --exported ./exported as-service up --ports 5001:5001
+gh auth refresh -s write:packages
+$env:GITHUB_TOKEN = gh auth token
+dagger call publish --exported ./exported --owner bart758 --tag v1 --token env://GITHUB_TOKEN --username bart758
 
+
+
+set -a; . ./.env.azure; set +a; dagger call deploy --owner bart758 --tag v1 --location swedencentral --client-id env://AZURE_CLIENT_ID --client-secret env://AZURE_CLIENT_SECRET --tenant-id env://AZURE_TENANT_ID --subscription-id env://AZURE_SUBSCRIPTION_ID

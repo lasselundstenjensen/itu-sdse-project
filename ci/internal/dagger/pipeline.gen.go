@@ -56,6 +56,11 @@ type PipelineDeployOpts struct {
 
 	// Default: "mcr.microsoft.com/azure-cli:latest"
 	AzureCliImage string
+	// Azure region for the Container Apps environment. Must be one your subscription's
+	// policy allows (Azure for Students only permits a few regions).
+	//
+	// Default: "norwayeast"
+	Location string
 }
 
 // Deploy ghcr.io/<owner>/model-serve:<tag> to Azure Container Apps with scripts/azure/deploy.sh.
@@ -75,6 +80,10 @@ func (r *Pipeline) Deploy(ctx context.Context, owner string, tag string, clientI
 		// `azureCliImage` optional argument
 		if !querybuilder.IsZeroValue(opts[i].AzureCliImage) {
 			q = q.Arg("azureCliImage", opts[i].AzureCliImage)
+		}
+		// `location` optional argument
+		if !querybuilder.IsZeroValue(opts[i].Location) {
+			q = q.Arg("location", opts[i].Location)
 		}
 	}
 	q = q.Arg("owner", owner)
@@ -157,6 +166,13 @@ func (r *Pipeline) UnmarshalJSON(bs []byte) error {
 	return nil
 }
 
+// Load data from DVC. Assumes that the data is stored in a DVC repository and that the DVC remote is configured.
+func (r *Pipeline) LoadData() *Directory {
+	q := r.query.Select("loadData")
+
+	return new(Directory).WithGraphQLQuery(q)
+}
+
 // PipelinePublishOpts contains options for Pipeline.Publish
 type PipelinePublishOpts struct {
 	// Registry username. Defaults to owner; in Actions pass github.actor.
@@ -200,7 +216,7 @@ func (r *Pipeline) ServingImage(exported *Directory) *Container {
 	return new(Container).WithGraphQLQuery(q)
 }
 
-// Training step function. Load data and preprocess data should be implemented in the future, so that they return a dagger.Directory that can be mounted into the container.
+// Train runs the training script on the data pulled by LoadData.
 //
 // Returns everything later stages need, laid out like the project root so it can be
 // mounted straight at /src:

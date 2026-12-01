@@ -34,7 +34,7 @@ type Entrypoint implements ModuleEntrypoint {
         .withFunction(
           function("Container", typeDef.withObject("Container"))
             .withDescription("Base container for the pipeline. Installs dependencies from requirements.txt and sets the working directory to /src.")
-            .withSourceMap(sourceMap("main.go", 35, 1))
+            .withSourceMap(sourceMap("main.go", 45, 1))
         )
         .withFunction(
           function("Deploy", typeDef.withKind(TypeDefKind.STRING_KIND))
@@ -48,12 +48,18 @@ type Entrypoint implements ModuleEntrypoint {
             .withArg("tenantId", typeDef.withObject("Secret"), sourceMap: sourceMap("deploy.go", 100, 2))
             .withArg("subscriptionId", typeDef.withObject("Secret"), sourceMap: sourceMap("deploy.go", 101, 2))
             .withArg("azureCliImage", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"mcr.microsoft.com/azure-cli:latest\"" :: Dagger.JSON!), sourceMap: sourceMap("deploy.go", 103, 2))
+            .withArg("location", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Azure region for the Container Apps environment. Must be one your subscription's\npolicy allows (Azure for Students only permits a few regions).", defaultValue: ("\"norwayeast\"" :: Dagger.JSON!), sourceMap: sourceMap("deploy.go", 107, 2))
         )
         .withFunction(
           function("Export", typeDef.withObject("Directory"))
             .withDescription("Model selection, promotion and export (python -m bsops_the_final.deployment).\n\nTakes the output of Train (mlflow-state/ + artifacts/) and returns it with the\nupdated model registry plus models/model, the servable model with version.json.")
             .withSourceMap(sourceMap("deploy.go", 24, 1))
             .withArg("trained", typeDef.withObject("Directory"), description: "Output of Train: a directory holding mlflow-state/ and artifacts/.", sourceMap: sourceMap("deploy.go", 27, 2))
+        )
+        .withFunction(
+          function("LoadData", typeDef.withObject("Directory"))
+            .withDescription("Load data from DVC. Assumes that the data is stored in a DVC repository and that the DVC remote is configured.")
+            .withSourceMap(sourceMap("main.go", 56, 1))
         )
         .withFunction(
           function("Publish", typeDef.withKind(TypeDefKind.STRING_KIND))
@@ -74,16 +80,16 @@ type Entrypoint implements ModuleEntrypoint {
         )
         .withFunction(
           function("Train", typeDef.withObject("Directory"))
-            .withDescription("Training step function. Load data and preprocess data should be implemented in the future, so that they return a dagger.Directory that can be mounted into the container.\n\nReturns everything later stages need, laid out like the project root so it can be\nmounted straight at /src:\n  - mlflow-state/  MLflow tracking db + logged models (model selection, promotion, export)\n  - artifacts/     model_results.json (deployment) and drift_baseline_stats.json (serving)")
-            .withSourceMap(sourceMap("main.go", 51, 1))
+            .withDescription("Train runs the training script on the data pulled by LoadData.\n\nReturns everything later stages need, laid out like the project root so it can be\nmounted straight at /src:\n  - mlflow-state/  MLflow tracking db + logged models (model selection, promotion, export)\n  - artifacts/     model_results.json (deployment) and drift_baseline_stats.json (serving)")
+            .withSourceMap(sourceMap("main.go", 86, 1))
         )
         .withField("BaseImageAddress", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Image the build runs on.", sourceMap: sourceMap("main.go", 12, 2))
         .withConstructor(
           function("", typeDef.withObject("Pipeline"))
             .withDescription("Constructor for a new Pipeline. Defines the base image and source directory.")
-            .withSourceMap(sourceMap("main.go", 19, 1))
-            .withArg("ws", typeDef.withObject("Workspace"), sourceMap: sourceMap("main.go", 20, 2))
-            .withArg("baseImageAddress", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"ghcr.io/astral-sh/uv:python3.13-trixie-slim\"" :: Dagger.JSON!), sourceMap: sourceMap("main.go", 22, 2))
+            .withSourceMap(sourceMap("main.go", 24, 1))
+            .withArg("ws", typeDef.withObject("Workspace"), sourceMap: sourceMap("main.go", 25, 2))
+            .withArg("baseImageAddress", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"ghcr.io/astral-sh/uv:python3.13-trixie-slim\"" :: Dagger.JSON!), sourceMap: sourceMap("main.go", 27, 2))
         )
     ]
   }
