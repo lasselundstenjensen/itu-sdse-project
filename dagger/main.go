@@ -1,8 +1,8 @@
-
 package main
 
 import (
 	"context"
+	"strings"
 
 	"dagger/itu-mlops-project/internal/dagger"
 )
@@ -99,4 +99,62 @@ func (m *ItuMlopsProject) ValidateModel(
 			"python", "tests/validate_model.py",
 		}).
 		Stdout(ctx)
+}
+
+// BuildModelImage builds the serving image using exported model artifacts.
+func (m *ItuMlopsProject) BuildModelImage(
+	source *dagger.Directory,
+	generated *dagger.Directory,
+) *dagger.Container {
+	buildContext := dag.Directory().
+		WithDirectory(".", source, dagger.DirectoryWithDirectoryOpts{
+			Exclude: []string{
+				".git",
+				".venv",
+				"data",
+				"models",
+				"artifacts",
+				"mlflow-state",
+				"output",
+			},
+		}).
+		WithDirectory("models/model", generated.Directory("models/model")).
+		WithFile(
+			"artifacts/drift_baseline_stats.json",
+			generated.File("artifacts/drift_baseline_stats.json"),
+		)
+
+	return buildContext.DockerBuild(dagger.DirectoryDockerBuildOpts{
+		Dockerfile: "docker/Dockerfile.model-serve",
+	})
+}
+
+// PublishModelImage builds and publishes the serving image to GHCR.
+func (m *ItuMlopsProject) PublishModelImage(
+	ctx context.Context,
+	source *dagger.Directory,
+	generated *dagger.Directory,
+	imageName string,
+	commitSha string,
+	username string,
+	token *dagger.Secret,
+	latest bool,
+) (string, error) {
+	image := m.BuildModelImage(source, generated).
+		WithRegistryAuth("ghcr.io", username, token)
+
+	imageName = strings.ToLower(imageName)
+	shaTag := imageName + ":sha-" + commitSha
+
+	if _, err := image.Publish(ctx, shaTag); err != nil {
+		return "", err
+	}
+
+	if latest {
+		if _, err := image.Publish(ctx, imageName+":latest"); err != nil {
+			return "", err
+		}
+	}
+
+	return shaTag, nil
 }
