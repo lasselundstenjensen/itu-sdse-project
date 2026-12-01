@@ -158,3 +158,81 @@ func (m *ItuMlopsProject) PublishModelImage(
 
 	return shaTag, nil
 }
+
+// DeployToAzure updates the existing Container App to the just-published image.
+// The GitHub Actions OIDC token is mounted as a Dagger secret and exchanged by
+// Azure CLI for an Azure access token using workload identity federation.
+func (m *ItuMlopsProject) DeployToAzure(
+	ctx context.Context,
+	imageReference string,
+	clientID string,
+	tenantID string,
+	subscriptionID string,
+	federatedToken *dagger.Secret,
+) (string, error) {
+	const deployScript = `python - "$IMAGE_REFERENCE" <<'PY'
+import json
+import subprocess
+import sys
+import time
+
+resource_group = "mlops-itu-rg"
+app_name = "mlops-itu-jtk"
+image = sys.argv[1]
+
+def az(*args):
+    result = subprocess.run(["az", *args], text=True, capture_output=True)
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout.strip()
+
+revision = az(
+    "containerapp", "update", "--name", app_name,
+    "--resource-group", resource_group, "--image", image,
+    "--query", "properties.latestRevisionName", "--output", "tsv",
+)
+if not revision:
+    raise RuntimeError("Azure did not return the name of the updated revision")
+
+deadline = time.monotonic() + 600
+last_state = "unknown"
+while time.monotonic() < deadline:
+    details = json.loads(az(
+        "containerapp", "revision", "show", "--name", app_name,
+        "--resource-group", resource_group, "--revision", revision,
+        "--output", "json",
+    ))
+    properties = details.get("properties", {})
+    containers = properties.get("template", {}).get("containers", [])
+    deployed_image = containers[0].get("image") if containers else None
+    if deployed_image != image:
+        raise RuntimeError(
+            f"Revision {revision} uses image {deployed_image!r}; expected {image!r}"
+        )
+    running = properties.get("runningState", "Unknown")
+    health = properties.get("healthState", "Unknown")
+    provision = properties.get("provisioningState", "Unknown")
+    last_state = f"runningState={running}, healthState={health}, provisioningState={provision}"
+    if running == "Running" and health == "Healthy":
+        print(json.dumps({"image": image, "revision": revision, "status": "Healthy"}))
+        break
+    if running in ("Failed", "Stopped", "Degraded") or health == "Unhealthy" or provision == "Failed":
+        raise RuntimeError(f"Revision {revision} failed: {last_state}")
+    time.sleep(10)
+else:
+    raise RuntimeError(f"Timed out waiting for revision {revision} to become healthy: {last_state}")
+PY`
+
+	return dag.Container().
+		From("mcr.microsoft.com/azure-cli:latest").
+		WithSecretVariable("AZURE_FEDERATED_TOKEN", federatedToken).
+		WithEnvVariable("AZURE_CLIENT_ID", clientID).
+		WithEnvVariable("AZURE_TENANT_ID", tenantID).
+		WithEnvVariable("AZURE_SUBSCRIPTION_ID", subscriptionID).
+		WithEnvVariable("IMAGE_REFERENCE", imageReference).
+		WithExec([]string{
+			"sh", "-c",
+			"az login --service-principal --username \"$AZURE_CLIENT_ID\" --tenant \"$AZURE_TENANT_ID\" --federated-token \"$AZURE_FEDERATED_TOKEN\" --allow-no-subscriptions && az extension add --name containerapp --upgrade --yes && az account set --subscription \"$AZURE_SUBSCRIPTION_ID\" && " + deployScript,
+		}).
+		Stdout(ctx)
+}
