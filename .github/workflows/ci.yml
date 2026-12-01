@@ -32,12 +32,14 @@ jobs:
           args: go run pipeline.go
           version: "0.21.11"
       
+      # check path: does it need to point to the model file exactly
       - name: Upload model artifact
         uses: actions/upload-artifact@v4
         with:
           name: model
           path: models/
       
+      # from 2025, might be outdated
       - name: Run Model Inference Test Action
         uses: lasselundstenjensen/itu-sdse-project-model-validator@main
   
@@ -78,7 +80,7 @@ jobs:
               -e "s/__SUBSCRIPTION_ID__/$SUB/" \
               -e "s/__RESOURCE_GROUP__/$RG/" \
               -e "s/__ENVIRONMENT__/$ENV/" \
-              ./infra/azure/app.yml > /tmp/app.rendered.yml
+              ./infra/azure/app.yaml > /tmp/app.rendered.yml
 
             az containerapp create \
               --name mlops-itu-env \
