@@ -51,4 +51,31 @@ jobs:
       - name: Run the course model validator
         uses: lasselundstenjensen/itu-sdse-project-model-validator@main
         continue-on-error: true
-        
+  deploy:
+    needs: [train, validate]
+  
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/model-serve:${{ github.sha }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Download the exported model from the train job
+        uses: actions/download-artifact@v4
+        with:
+          name: model
+          path: models/model
+
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build the serving image with the model baked in
+        run: docker build -f docker/Dockerfile.model-serve -t "$IMAGE" .
+
+      - name: Push the image
+        run: docker push "$IMAGE"      
