@@ -57,16 +57,10 @@ func Pipeline(ctx context.Context) error {
 	if _, err := data.Directory("data").Export(ctx, "data"); err != nil {
 		return err
 	}
-	if _, err := data.Directory("mlflow-state").Export(ctx, "mlflow-state"); err != nil {
-		return err
-	}
 
 	// Stage 2: Train
 	train := data.WithExec([]string{"uv", "run", "python", "-m", "source_code.modeling.train"})
 	if _, err := train.Directory("artifacts").Export(ctx, "artifacts"); err != nil {
-		return err
-	}
-	if _, err := train.Directory("mlflow-state").Export(ctx, "mlflow-state"); err != nil {
 		return err
 	}
 
@@ -79,7 +73,7 @@ func Pipeline(ctx context.Context) error {
 	// Stage 4: Deploy
 	deploy := selection.
 		WithExposedPort(5001).
-		WithEntrypoint([]string{"uv", "run", "--no-sync", "uvicorn", "source_code.modeling.deploy:app", "--host", "0.0.0.0", "--port", "5001"})
+		WithEntrypoint([]string{"uv", "run", "--no-sync", "python", "-m", "source_code.modeling.deploy"})
 
 	if os.Getenv("GITHUB_EVENT_NAME") == "push" {
 		secret := client.SetSecret("ghcr-token", os.Getenv("GITHUB_TOKEN"))
