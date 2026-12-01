@@ -33,6 +33,7 @@ func Pipeline(ctx context.Context) error {
 	// build everything itself.
 	project := client.Host().Directory(".", dagger.HostDirectoryOpts{
 		Include: []string{
+			".git",
 			"source_code",
 			"pyproject.toml",
 			"uv.lock",
@@ -49,8 +50,7 @@ func Pipeline(ctx context.Context) error {
 		From("ghcr.io/astral-sh/uv:python3.13-bookworm").
 		WithDirectory("/app", project).
 		WithWorkdir("/app").
-		WithExec([]string{"uv", "sync"}).
-		WithNewFile("/app/.dvc/config.local", "[core]\n    no_scm = true\n")
+		WithExec([]string{"uv", "sync"})
 
 	// Stage 1: Data
 	data := python.WithExec([]string{"uv", "run", "python", "-m", "source_code.dataset"})
