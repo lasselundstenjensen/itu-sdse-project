@@ -39,7 +39,7 @@ properties:
   template:
     containers:
       - name: model-serve
-        image: ghcr.io/__OWNER__/model-serve:__TAG__
+        image: ghcr.io/0neal264/itu-mlops-project:sha-e9713a07ace9e2fa61a459dbcf527a280af66d7a
         resources:
           # Consumption plan only allows fixed CPU/memory pairs; 1 vCPU
           # pairs with 2Gi. For 1Gi of RAM use cpu: 0.5 instead.
