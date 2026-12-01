@@ -15,9 +15,13 @@ import numpy as np
 from pathlib import Path
 import json
 
+from source_code.helper import (
+    setup_mlflow_tracking
+)
 
 from source_code.config import (
     model_path,
+    experiment_name,
     upstream_port,
     upstream_host,
     inference_log_path,
@@ -292,6 +296,7 @@ def drift(days: int = Query(default=drift_default_days, ge=1)):
 
 
 def main():
+    setup_mlflow_tracking(experiment_name)
     global scoring_proc
     scoring_proc = _start_scoring_server()
 

@@ -57,10 +57,16 @@ func Pipeline(ctx context.Context) error {
 	if _, err := data.Directory("data").Export(ctx, "data"); err != nil {
 		return err
 	}
+	if _, err := data.Directory("mlflow-state").Export(ctx, "mlflow-state"); err != nil {
+		return err
+	}
 
 	// Stage 2: Train
 	train := data.WithExec([]string{"uv", "run", "python", "-m", "source_code.modeling.train"})
 	if _, err := train.Directory("artifacts").Export(ctx, "artifacts"); err != nil {
+		return err
+	}
+	if _, err := train.Directory("mlflow-state").Export(ctx, "mlflow-state"); err != nil {
 		return err
 	}
 
