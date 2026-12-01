@@ -160,15 +160,11 @@ func (m *ItuMlopsProject) PublishModelImage(
 }
 
 // DeployToAzure updates the existing Container App to the just-published image.
-// The GitHub Actions OIDC token is mounted as a Dagger secret and exchanged by
-// Azure CLI for an Azure access token using workload identity federation.
+// Azure service principal credentials are mounted as a Dagger secret.
 func (m *ItuMlopsProject) DeployToAzure(
 	ctx context.Context,
 	imageReference string,
-	clientID string,
-	tenantID string,
-	subscriptionID string,
-	federatedToken *dagger.Secret,
+	azureCredentials *dagger.Secret,
 ) (string, error) {
 	const deployScript = `python - "$IMAGE_REFERENCE" <<'PY'
 import json
@@ -225,14 +221,11 @@ PY`
 
 	return dag.Container().
 		From("mcr.microsoft.com/azure-cli:latest").
-		WithSecretVariable("AZURE_FEDERATED_TOKEN", federatedToken).
-		WithEnvVariable("AZURE_CLIENT_ID", clientID).
-		WithEnvVariable("AZURE_TENANT_ID", tenantID).
-		WithEnvVariable("AZURE_SUBSCRIPTION_ID", subscriptionID).
+		WithSecretVariable("AZURE_CREDENTIALS", azureCredentials).
 		WithEnvVariable("IMAGE_REFERENCE", imageReference).
 		WithExec([]string{
 			"sh", "-c",
-			"az login --service-principal --username \"$AZURE_CLIENT_ID\" --tenant \"$AZURE_TENANT_ID\" --federated-token \"$AZURE_FEDERATED_TOKEN\" --allow-no-subscriptions && az extension add --name containerapp --upgrade --yes && az account set --subscription \"$AZURE_SUBSCRIPTION_ID\" && " + deployScript,
+			`eval "$(python -c 'import json,os,shlex; c=json.loads(os.environ["AZURE_CREDENTIALS"]); fields={"AZURE_CLIENT_ID":"clientId","AZURE_CLIENT_SECRET":"clientSecret","AZURE_TENANT_ID":"tenantId","AZURE_SUBSCRIPTION_ID":"subscriptionId"}; assert all(isinstance(c.get(k),str) and c[k] for k in fields.values()), "Azure credentials JSON is missing required fields"; print(" ".join("export "+name+"="+shlex.quote(c[key]) for name,key in fields.items()))')" && az login --service-principal --username "$AZURE_CLIENT_ID" --password "$AZURE_CLIENT_SECRET" --tenant "$AZURE_TENANT_ID" --output none && az extension add --name containerapp --upgrade --yes && az account set --subscription "$AZURE_SUBSCRIPTION_ID" && ` + deployScript,
 		}).
 		Stdout(ctx)
 }
