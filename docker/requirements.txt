@@ -1,26 +1,24 @@
-# Python 3.13 - Docker dependencies
+#TA updated requirements
 
-# Deep learning
-torch
-torchvision
+torch==2.13.0
+torchvision==0.28.0
+numpy==2.5.1
+pandas==2.3.3
+scikit-learn==1.9.0
+scipy==1.18.0
+pillow==12.3.0
+mlflow==3.17.1
+boto3==1.43.59
+requests==2.34.2
+cloudpickle==3.1.2
+xgboost==3.3.0
+joblib==1.5.3
+setuptools==83.0.0
 
-# MLflow and model tracking
-mlflow>=2.18
+# serving stack (deployment notebook / model-serve Docker image)
+fastapi==0.141.0
+uvicorn==0.52.0
 
-# Data access and processing
-boto3
+# data fetch only (dvc pull of the metadata CSVs) - does not affect model
+# numerics, intentionally left unpinned
 dvc
-numpy
-pandas
-scikit-learn
-scipy
-pillow
-requests
-
-# Model serving
-fastapi
-uvicorn
-
-# Configuration and logging
-python-dotenv
-loguru
