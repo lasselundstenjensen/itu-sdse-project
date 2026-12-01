@@ -1,0 +1,17 @@
+FROM python:3.13-slim
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+COPY pyproject.toml README.md LICENSE ./
+COPY vial_classifier ./vial_classifier
+RUN pip install --no-cache-dir .
+
+COPY models/model ./models/model
+
+ENV MODEL_PATH=/app/models/model
+RUN mkdir -p artifacts
+
+EXPOSE 5001
+CMD ["python", "-m", "vial_classifier.serving.app"]
