@@ -32,12 +32,11 @@ jobs:
           args: go run pipeline.go
           version: "0.21.11"
       
-      # check path: does it need to point to the model file exactly
       - name: Upload model artifact
         uses: actions/upload-artifact@v4
         with:
           name: model
-          path: models/
+          path: models/model/python_model.pkl
       
       # from 2025, might be outdated
       - name: Run Model Inference Test Action
