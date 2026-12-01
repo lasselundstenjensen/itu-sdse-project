@@ -27,3 +27,16 @@ jobs:
           verb: run
           args: go run pipeline.go
           version: "0.21.10"
+
+      - name: Upload the exported model
+        uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: models/model
+          if-no-files-found: error
+
+      - name: Upload the training artifacts (metrics, drift baseline, checkpoint)
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-artifacts
+          path: artifacts
