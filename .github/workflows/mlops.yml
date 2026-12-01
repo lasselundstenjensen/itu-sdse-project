@@ -1,3 +1,4 @@
+
 name: MLOps Pipeline
 
 on:
@@ -94,15 +95,16 @@ jobs:
             --token=env://GHCR_TOKEN
             --latest=true
 
-      - name: Deploy published image to Azure with Dagger
+      - name: Log in to Azure
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: dagger/dagger-for-github@v8.4.0
-        env:
-          AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
+        uses: azure/login@v3
         with:
-          version: "v0.21.9"
-          verb: call
-          args: >-
-            deploy-to-azure
-            --image-reference=ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
-            --azure-credentials=env://AZURE_CREDENTIALS
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deploy to Azure
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          az containerapp update \
+            --name mlops-itu-jtk \
+            --resource-group mlops-itu-rg \
+            --image ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
