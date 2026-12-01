@@ -157,7 +157,7 @@ func Build(ctx context.Context) error {
 		).
 		WithDirectory(
 			filepath.Join(appDir, "data", "test"),
-			testData(client),
+			trained.Directory(filepath.Join(appDir, "data", "test")),
 		).
 		WithWorkdir(appDir).
 		WithServiceBinding("server", server).
@@ -225,21 +225,4 @@ func runGoTests() error {
 	cmd.Stderr = os.Stderr
 
 	return cmd.Run()
-}
-
-// Downloads test data inside a container and returns data/test
-func testData(client *dagger.Client) *dagger.Directory {
-	const dataVersion = "v1" // bump to force a re-download
-
-	return client.Container().
-		From("alpine:3.20").
-		WithExec([]string{"apk", "add", "--no-cache", "curl"}).
-		WithEnvVariable("DATA_VERSION", dataVersion).
-		WithWorkdir("/data/test").
-		WithExec([]string{
-			"sh", "-c",
-			"curl -fsSL -O https://YOUR_HETZNER_HOST/path/metadata.csv && " +
-				"curl -fsSL https://YOUR_HETZNER_HOST/path/images.tar.gz | tar xz",
-		}).
-		Directory("/data/test")
 }
