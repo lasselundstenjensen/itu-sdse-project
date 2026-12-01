@@ -50,7 +50,12 @@ func Build(ctx context.Context) error {
 		WithWorkdir("/app").
 		WithExec([]string{"python", "--version"})
 
-	// ---- pipeline stages are added above this line ----
+	python = python.
+		WithExec([]string{
+			"pip", "install", "torch==2.13.0", "torchvision==0.28.0",
+			"--index-url", "https://download.pytorch.org/whl/cpu",
+		}).
+		WithExec([]string{"pip", "install", "-e", ".[dev]"})
 
 	_, err = python.Sync(ctx)
 	return err
