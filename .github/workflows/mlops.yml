@@ -26,6 +26,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Stage 1: Run the Dagger MLOps pipeline
       - name: Run Dagger MLOps pipeline
         uses: dagger/dagger-for-github@v8.4.0
         with:
@@ -33,6 +34,7 @@ jobs:
           verb: call
           args: collect-artifacts --source=. export --path=./output
 
+      # Stage 2: Verify generated artifacts
       - name: Verify generated artifacts
         run: |
           test -s output/artifacts/vial_cnn_model.pth
@@ -45,6 +47,7 @@ jobs:
           test -s output/models/model/version.json
           test -s output/test-data/metadata.csv
 
+      # Stage 3: Upload MLflow model
       - name: Upload MLflow model
         uses: actions/upload-artifact@v4
         with:
@@ -52,6 +55,7 @@ jobs:
           path: output/models/model/
           if-no-files-found: error
 
+      # Stage 4: Upload training artifacts
       - name: Upload training artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -59,6 +63,7 @@ jobs:
           path: output/artifacts/
           if-no-files-found: error
 
+      # Stage 5: Validate exported model
       - name: Validate exported model
         uses: dagger/dagger-for-github@v8.4.0
         with:
@@ -69,6 +74,7 @@ jobs:
       - name: Validate CNN with the adapted Model Validator Action
         uses: ./.github/actions/model-validator
 
+      # Stage 6: Build serving image on pull requests
       - name: Build serving image with Dagger (PR)
         if: github.event_name == 'pull_request'
         uses: dagger/dagger-for-github@v8.4.0
@@ -77,6 +83,7 @@ jobs:
           verb: call
           args: build-model-image --source=. --generated=./output sync
 
+      # Stage 7: Publish serving image to GHCR on main
       - name: Publish serving image with Dagger (main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: dagger/dagger-for-github@v8.4.0
@@ -89,22 +96,44 @@ jobs:
             publish-model-image
             --source=.
             --generated=./output
-            --image-name=ghcr.io/${{ github.repository }}
+            --image-name=ghcr.io/${{ github.repository_owner }}/model-serve
             --commit-sha=${{ github.sha }}
             --username=${{ github.actor }}
             --token=env://GHCR_TOKEN
             --latest=true
 
+      # Stage 8: Log in to Azure
       - name: Log in to Azure
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: azure/login@v3
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Deploy to Azure
+      # Stage 9: Deploy the new image to Azure Container Apps
+      - name: Deploy to Azure Container Apps
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
+          az extension add --name containerapp --upgrade
+
           az containerapp update \
             --name mlops-itu-jtk \
             --resource-group mlops-itu-rg \
-            --image ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
+            --image ghcr.io/${{ github.repository_owner }}/model-serve:${{ github.sha }} \
+
+      # Stage 10: Check that the deployed app is healthy
+      - name: Check the deployed app
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          FQDN=$(az containerapp show \
+            --name mlops-itu-jtk \
+            --resource-group mlops-itu-rg \
+            --query properties.configuration.ingress.fqdn \
+            -o tsv)
+
+          echo "Checking deployed application at https://$FQDN"
+
+          curl --fail \
+            --retry 12 \
+            --retry-delay 10 \
+            --retry-connrefused \
+            "https://$FQDN/health"
