@@ -1,0 +1,46 @@
+[build-system]
+requires = ["flit_core >=3.2,<4"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "vial_classifier"
+version = "0.1.0"
+description = "MLOps pipeline for classifying pharmaceutical vial images"
+authors = [{ name = "Emil, Radost, Stella, Joakim" }]
+license = { file = "LICENSE" }
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "torch==2.13.0",
+    "torchvision==0.28.0",
+    "numpy==2.5.1",
+    "pandas==2.3.3",
+    "scikit-learn==1.9.0",
+    "scipy==1.18.0",
+    "pillow==12.3.0",
+    "mlflow==3.17.1",
+    "boto3==1.43.59",
+    "requests==2.34.2",
+    "cloudpickle==3.1.2",
+    "xgboost==3.3.0",
+    "joblib==1.5.3",
+    "setuptools==83.0.0",
+    "fastapi==0.141.0",
+    "uvicorn==0.52.0",
+    # data fetch and CLI helpers only - do not affect model numerics, left unpinned
+    "dvc",
+    "loguru",
+    "typer",
+    "tqdm",
+    "python-dotenv",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "httpx", "ipykernel"]
+
+[tool.ruff]
+line-length = 99
+src = ["vial_classifier"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
