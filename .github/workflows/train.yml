@@ -78,4 +78,32 @@ jobs:
         run: docker build -f docker/Dockerfile.model-serve -t "$IMAGE" .
 
       - name: Push the image
-        run: docker push "$IMAGE"      
+        run: docker push "$IMAGE" 
+             
+      - name: Log in to Azure
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deploy the new image to Azure Container Apps
+        run: |
+          az extension add --name containerapp --upgrade --yes
+          az containerapp update \
+            --name "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --image "$IMAGE"
+
+      - name: Smoke test the live endpoint
+        run: |
+          FQDN=$(az containerapp show \
+            --name "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          echo "Endpoint: https://$FQDN"
+          for i in $(seq 1 30); do
+            if curl -fsS "https://$FQDN/health" | grep -q '"ok"'; then
+              curl -fsS "https://$FQDN/version"; exit 0
+            fi
+            echo "waiting for /health ($i/30)"; sleep 10
+          done
+          echo "Endpoint did not become healthy"; exit 1
