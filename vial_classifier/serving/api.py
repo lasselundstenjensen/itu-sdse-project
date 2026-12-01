@@ -38,6 +38,23 @@ scoring_proc = None
 app = FastAPI(docs_url=None, openapi_url=None, redoc_url=None)
 
 
+@app.get("/")
+def root():
+    """Describe the API and its available endpoints."""
+    return {
+        "service": "Vial Classification API",
+        "status": "running",
+        "description": "API for vial image classification and model monitoring.",
+        "endpoints": {
+            "health": "GET /health",
+            "version": "GET /version",
+            "predictions": "POST /invocations",
+            "inference": "POST /infer",
+            "drift_monitoring": "GET /drift",
+        },
+    }
+
+
 def _start_scoring_server():
     """Start MLflow's scoring server as a subprocess."""
     env = os.environ.copy()
