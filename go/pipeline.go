@@ -69,6 +69,9 @@ func Build(ctx context.Context) error {
 		WithExec([]string{"python", "-m", "vial_classifier.modeling.train"}).
 		WithExec([]string{"python", "-m", "vial_classifier.modeling.export"})
 
+	python = python.
+		WithExec([]string{"pytest", "-v", "tests/test_regression.py"})
+
 	if _, err = python.Directory("models/model").Export(ctx, "../models/model"); err != nil {
 		return err
 	}
