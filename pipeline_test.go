@@ -4,7 +4,7 @@ package main
 import "testing"
 
 //test image refference (owner and sha), should crash if either is empty and return an error message 
-func TestImageRef(t *testing.T) {
+func TestImageReference(t *testing.T) {
 	testCases := []struct {
 		name        string 
         owner       string
@@ -21,7 +21,7 @@ func TestImageRef(t *testing.T) {
 	for _, tt := range testCases {
 		t.Run(tt.name, func(t *testing.T) {
             // got = value we get from running the function
-			got, err := imageRef(tt.owner, tt.sha)
+			got, err := imageReference(tt.owner, tt.sha)
             //check error is nil (nil = there was no error)
 			if (err != nil) != tt.expectError {
 				t.Fatalf("err = %v, expectError %v", err, tt.expectError)
@@ -34,25 +34,26 @@ func TestImageRef(t *testing.T) {
 	}
 }
 
-// Reference code from Lasses notes (DELETE at the end!!)
-func TestPrintMyName(t *testing.T) {
-    testCases := []struct {
-        name        string
-        value       string
-        expectValue string
-        expectFail  bool
-    }{
-        {"Valid response", "John Doe", "Hello, my name is John Doe.", false},
-        {"Invalid response", "John Doe", "Hello, my name is .", true},
-        {"Valid lower case name", "john doe", "Hello, my name is john doe.", false},
-    }
+func TestShouldPublish(t *testing.T) {
+	testCases := []struct {
+		name        string
+		event       string
+		ref         string
+		expectValue bool
+	}{
+		{"Push to main", "push", "refs/heads/main", true},
+		{"Push to other branch than main", "push", "refs/heads/randombranch", false},
+		{"Pull request on main", "pull_request", "refs/heads/main", false},
+		{"Local execution", "", "", false}, //go run pipeline.go locally should not publish
+	}
 
-    for _, tc := range testCases {
-        t.Run(tc.name, func(t *testing.T) {
-            out := PrintMyName(tc.value)
-            if out != tc.expectValue && !tc.expectFail {
-                t.Errorf("expected value: %s, got: %s, for name: '%s'", tc.expectValue, out, tc.value)
-            }
-        })
-    }
+	for _, tt := range testCases {
+		t.Run(tt.name, func(t *testing.T) {
+			out := shouldPublish(tt.event, tt.ref)
+
+			if out != tt.expectValue {
+				t.Errorf("expected %t, got %t", tt.expectValue, out)
+			}
+		})
+	}
 }
