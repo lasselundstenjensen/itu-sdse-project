@@ -40,17 +40,20 @@ app = FastAPI(docs_url=None, openapi_url=None, redoc_url=None)
 
 @app.get("/")
 def root():
-    """Describe the API and its available endpoints."""
+    """Return current results from the API's GET endpoints."""
+    health_response = health()
     return {
         "service": "Vial Classification API",
         "status": "running",
         "description": "API for vial image classification and model monitoring.",
         "endpoints": {
-            "health": "GET /health",
-            "version": "GET /version",
+            "health": json.loads(health_response.body),
+            "version": version(),
+            "drift": drift(),
+        },
+        "prediction_endpoints": {
             "predictions": "POST /invocations",
             "inference": "POST /infer",
-            "drift_monitoring": "GET /drift",
         },
     }
 
