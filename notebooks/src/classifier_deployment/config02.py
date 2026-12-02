@@ -5,6 +5,8 @@ PROD_ENDPOINT = "https://mlops-itu-jtk.ondigitalocean.app"
 # Where the exported servable model goes (this is what gets baked into the Docker image)
 EXPORT_DIR = "models/model"
 model_path = EXPORT_DIR
+PROJECT_ROOT=Path(__file__).resolve().parents[3]
+
 
 @dataclass(frozen=True)
 class Experiment_Config:
@@ -17,12 +19,21 @@ class Experiment_Config:
     
 @dataclass(frozen=True)
 class Deployment_Paths:
-    root: Path = Path('.')
-    artifact_dir: Path = Path("artifacts")
-    mlflow_state_dir: Path = Path("mlflow-state")
-    drift_baseline_stats_path: Path = Path("artifacts/drift_baseline_stats.json")
-    inference_log_path: Path = Path("artifacts/inference_log.json")
-    model_results_path: Path= Path("artifacts/model_results.json")
+    root: Path = PROJECT_ROOT
+    artifact_dir: Path = PROJECT_ROOT / "artifacts"
+    mlflow_state_dir: Path = PROJECT_ROOT / "mlflow-state"
+
+    @property
+    def drift_baseline_stats_path(self)-> Path:
+        return self.artifact_dir / "drift_baseline_stats.json"
+
+    @property
+    def inference_log_path(self)-> Path:
+        return self.artifact_dir / "inference_log.json"
+
+    @property
+    def model_results_path(self)-> Path:
+        return self.artifact_dir / "model_results.json"
 
     @property
     def tracking_uri(self)->str:
