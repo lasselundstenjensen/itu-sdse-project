@@ -1,5 +1,3 @@
-// Template
-
 package main
 
 import (
@@ -27,53 +25,28 @@ func Pipeline(ctx context.Context) error {
 	}
 	defer client.Close()
 
-	// Only copy what the pipeline needs into the container.
-	// data/ and models/ are not on the list, so the container
-	// always starts from a fresh machine - the pipeline must
-	// build everything itself.
-	project := client.Host().Directory(".", dagger.HostDirectoryOpts{
-		Include: []string{
-			"source_code",
-			"pyproject.toml",
-			"uv.lock",
-			".dvc",
-			".dvcignore",
-			"data/images/metadata.csv.dvc",
-			"data/test/metadata.csv.dvc",
-		},
-	})
-
-	// Base container: uv image with your Python version,
-	// with dependencies installed from the lockfile
-	python := client.Container().
-		From("ghcr.io/astral-sh/uv:python3.13-bookworm").
-		WithDirectory("/app", project).
-		WithWorkdir("/app").
-		WithExec([]string{"uv", "sync"}).
-		WithNewFile("/app/.dvc/config.local", "[core]\n    no_scm = true\n")
+	python := baseContainer(client)
 
 	// Stage 1: Data
-	data := python.WithExec([]string{"uv", "run", "python", "-m", "source_code.dataset"})
+	data := dataStage(python)
 	if _, err := data.Directory("data").Export(ctx, "data"); err != nil {
 		return err
 	}
 
 	// Stage 2: Train
-	train := data.WithExec([]string{"uv", "run", "python", "-m", "source_code.modeling.train"})
+	train := trainStage(data)
 	if _, err := train.Directory("artifacts").Export(ctx, "artifacts"); err != nil {
 		return err
 	}
 
 	// Stage 3: Model Selection
-	selection := train.WithExec([]string{"uv", "run", "python", "-m", "source_code.modeling.model_selection"})
+	selection := selectionStage(train)
 	if _, err := selection.Directory("models").Export(ctx, "models"); err != nil {
 		return err
 	}
 
 	// Stage 4: Deploy
-	deploy := selection.
-		WithExposedPort(5001).
-		WithEntrypoint([]string{"uv", "run", "--no-sync", "python", "-m", "source_code.modeling.deploy"})
+	deploy := deployStage(selection)
 
 	if os.Getenv("GITHUB_EVENT_NAME") == "push" {
 		secret := client.SetSecret("ghcr-token", os.Getenv("GITHUB_TOKEN"))
@@ -96,5 +69,51 @@ func Pipeline(ctx context.Context) error {
 	}
 
 	return nil
+}
 
+func baseContainer(client *dagger.Client) *dagger.Container {
+	// Only copy what the pipeline needs into the container.
+	// data/ and models/ are not on the list, so the container
+	// always starts from a fresh machine - the pipeline must
+	// build everything itself.
+	project := client.Host().Directory(".", dagger.HostDirectoryOpts{
+		Include: []string{
+			".git",
+			"source_code",
+			"pyproject.toml",
+			"uv.lock",
+			".dvc",
+			".dvcignore",
+			"data/images/metadata.csv.dvc",
+			"data/test/metadata.csv.dvc",
+		},
+	})
+
+	// Base container: uv image with your Python version,
+	// with dependencies installed from the lockfile
+	python := client.Container().
+		From("ghcr.io/astral-sh/uv:python3.13-bookworm").
+		WithDirectory("/app", project).
+		WithWorkdir("/app").
+		WithExec([]string{"uv", "sync"})
+
+	return python
+}
+
+func dataStage(python *dagger.Container) *dagger.Container {
+	return python.WithExec([]string{"uv", "run", "python", "-m", "source_code.dataset"})
+}
+
+func trainStage(data *dagger.Container) *dagger.Container {
+	return data.WithExec([]string{"uv", "run", "python", "-m", "source_code.modeling.train"})
+}
+
+func selectionStage(train *dagger.Container) *dagger.Container {
+	return train.WithExec([]string{"uv", "run", "python", "-m", "source_code.modeling.model_selection"})
+}
+
+func deployStage(selection *dagger.Container) *dagger.Container {
+	return selection.
+		WithExposedPort(5001).
+		WithEntrypoint([]string{"uv", "run", "--no-sync", "python", "-m", "source_code.modeling.deploy"})
 }
