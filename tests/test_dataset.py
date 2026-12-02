@@ -14,7 +14,8 @@ def _write_jpeg(path):
 
 
 def _write_metadata(path, rows):
-    pd.DataFrame(rows, columns=["filename", "class"]).to_csv(path, index=False)
+    # pd.Index rather than a list: pandas 2's type hints reject list[str] for columns
+    pd.DataFrame(rows, columns=pd.Index(["filename", "class"])).to_csv(path, index=False)
 
 
 def _fake_items(n_class_0=20, n_class_1=80):
