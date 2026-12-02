@@ -9,6 +9,13 @@ from botocore import UNSIGNED
 from botocore.config import Config
 
 from vial_classifier.config import S3_BUCKET, S3_ENDPOINT
+# from dataclasses import dataclass
+
+
+# @dataclass(frozen=True)
+# class ObjectStoreConfig:
+#     endpoint_url: str = "https://itudsip.hel1.your-objectstorage.com"
+#     bucket: str = "data"
 
 
 def _setup_s3_client():

@@ -1,24 +1,75 @@
-from vial_classifier.config import ImageConfig, ProjectPaths, TrainingConfig, MLflowConfig
+import argparse
+
+from vial_classifier.config import (
+    ImageConfig,
+    MLflowConfig,
+    ProjectPaths,
+    TrainingConfig,
+)
+from vial_classifier.data.dataset import (
+    create_dataloaders,
+    load_image_dataset,
+    split_dataset,
+)
 from vial_classifier.paths import ensure_directories
 from vial_classifier.training.mlflow_tracking import setup_mlflow_tracking
-from vial_classifier.data.dataset import load_image_dataset
 from vial_classifier.training.pipeline import run_training
 
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Train the vial classifier.")
+    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--random-seed", type=int, default=42)
+    parser.add_argument("--train-ratio", type=float, default=0.70)
+    parser.add_argument("--val-ratio", type=float, default=0.15)
+    parser.add_argument("--test-ratio", type=float, default=0.15)
+    return parser.parse_args()
+
+
 def main() -> None:
-    training_config = TrainingConfig()
-    mlflow_config = MLflowConfig()
-    setup_mlflow_tracking(mlflow_config)
-    image_config = ImageConfig()
+    args = parse_args()
+
     paths = ProjectPaths()
     ensure_directories(paths)
+
+    training_config = TrainingConfig(
+        batch_size=args.batch_size,
+        random_state=args.random_state,
+    )
+    image_config = ImageConfig()
+    mlflow_config = MLflowConfig()
+
+    setup_mlflow_tracking(mlflow_config)
+
     image_dataset = load_image_dataset(paths)
+    train_records, val_records, test_records = split_dataset(
+        image_dataset,
+        train_ratio=args.train_ratio,
+        val_ratio=args.val_ratio,
+        test_ratio=args.test_ratio,
+        random_state=training_config.random_state,
+    )
+
+    train_loader, val_loader, test_loader = create_dataloaders(
+        train_records,
+        val_records,
+        test_records,
+        image_config=image_config,
+        training_config=training_config,
+    )
+
+    print(
+        f"Prepared loaders: {len(train_loader)} training batches, "
+        f"{len(val_loader)} validation batches, "
+        f"{len(test_loader)} test batches."
+    )
 
     run_training(
         training_config=training_config,
         image_config=image_config,
         paths=paths,
-        
     )
+
 
 if __name__ == "__main__":
     main()
