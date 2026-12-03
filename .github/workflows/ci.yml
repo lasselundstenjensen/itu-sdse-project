@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version: 1.27
+          cache: false
+
+      - name: Run Dagger pipeline
+        uses: dagger/dagger-for-github@v8.4.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        with:
+          version: "v1.0.0-beta.25"
+          verb: shell
+          args: >-
+            release
+            --owner=${{ github.repository_owner }}
+            --tag=${{ github.sha }}
+            --token=env://GITHUB_TOKEN
+            --client-id=env://AZURE_CLIENT_ID
+            --client-secret=env://AZURE_CLIENT_SECRET
+            --tenant-id=env://AZURE_TENANT_ID
+            --subscription-id=env://AZURE_SUBSCRIPTION_ID
+            --deploy=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+            | model-directory
+            | directory models/model
+            | export models/model
+          
+      - name: Upload model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: models/model
+          if-no-files-found: error
+      # validator not updated so it is not used for now
+      # - name: Run Model Inference Test Action
+      #   uses: lasselundstenjensen/itu-sdse-project-model-validator@main
