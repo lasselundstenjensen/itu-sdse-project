@@ -204,6 +204,56 @@ func (r *Pipeline) Publish(ctx context.Context, exported *Directory, owner strin
 	return response, q.Execute(ctx)
 }
 
+// PipelineReleaseOpts contains options for Pipeline.Release
+type PipelineReleaseOpts struct {
+
+	// Default: true
+	Deploy bool
+
+	// Default: "mcr.microsoft.com/azure-cli:latest"
+	AzureCliImage string
+
+	// Default: "norwayeast"
+	Location string
+}
+
+// Release runs train -> export -> publish -> deploy in one engine session.
+// Pass deploy=false to stop after publishing.
+func (r *Pipeline) Release(owner string, tag string, token *Secret, clientId *Secret, clientSecret *Secret, tenantId *Secret, subscriptionId *Secret, opts ...PipelineReleaseOpts) *PipelineReleaseResult {
+	assertNotNil("token", token)
+	assertNotNil("clientId", clientId)
+	assertNotNil("clientSecret", clientSecret)
+	assertNotNil("tenantId", tenantId)
+	assertNotNil("subscriptionId", subscriptionId)
+	q := r.query.Select("release")
+	for i := len(opts) - 1; i >= 0; i-- {
+		// `deploy` optional argument
+		if !querybuilder.IsZeroValue(opts[i].Deploy) {
+			q = q.Arg("deploy", opts[i].Deploy)
+		}
+		// `azureCliImage` optional argument
+		if !querybuilder.IsZeroValue(opts[i].AzureCliImage) {
+			q = q.Arg("azureCliImage", opts[i].AzureCliImage)
+		}
+		// `location` optional argument
+		if !querybuilder.IsZeroValue(opts[i].Location) {
+			q = q.Arg("location", opts[i].Location)
+		}
+	}
+	q = q.Arg("owner", owner)
+	q = q.Arg("tag", tag)
+	q = q.Arg("token", token)
+	q = q.Arg("clientId", clientId)
+	q = q.Arg("clientSecret", clientSecret)
+	q = q.Arg("tenantId", tenantId)
+	q = q.Arg("subscriptionId", subscriptionId)
+
+	return &PipelineReleaseResult{
+		query:     q,
+		refetchID: r.refetchID,
+	}
+}
+
 // The model-serving image (replaces a Dockerfile): the package, the exported model and
 // the drift baseline. Serves on port 5001 via python -m bsops_the_final.serving.
 //
@@ -224,6 +274,114 @@ func (r *Pipeline) ServingImage(exported *Directory) *Container {
 //   - artifacts/     model_results.json (deployment) and drift_baseline_stats.json (serving)
 func (r *Pipeline) Train() *Directory {
 	q := r.query.Select("train")
+
+	return new(Directory).WithGraphQLQuery(q)
+}
+
+type PipelineReleaseResult struct { // pipeline (../../:0:0)
+	query *querybuilder.Selection
+	// refetchID is set when this object is built through a field marked
+	// @reevaluate: it fetches its ID on every use, so each use evaluates that
+	// field again.
+	refetchID bool
+
+	deployedUrl *string
+	id          *ID
+	imageRef    *string
+}
+
+func (r *PipelineReleaseResult) WithGraphQLQuery(q *querybuilder.Selection) *PipelineReleaseResult {
+	return &PipelineReleaseResult{
+		query: q,
+		// The query's origin is unknown: it may go through a field that
+		// must be reevaluated.
+		refetchID: true,
+	}
+}
+
+// The URL of the deployed Azure Web App, if deploy=true.
+func (r *PipelineReleaseResult) DeployedURL(ctx context.Context) (string, error) {
+	if r.deployedUrl != nil {
+		return *r.deployedUrl, nil
+	}
+	q := r.query.Select("deployedUrl")
+
+	var response string
+
+	q = q.Bind(&response)
+	return response, q.Execute(ctx)
+}
+
+// A unique identifier for this PipelineReleaseResult.
+func (r *PipelineReleaseResult) ID(ctx context.Context) (ID, error) {
+	if r.id != nil {
+		return *r.id, nil
+	}
+	q := r.query.Select("id")
+
+	var response ID
+
+	q = q.Bind(&response)
+	if r.refetchID {
+		return response, q.Execute(ctx)
+	}
+	return memoizedID(ctx, r.query, func() (ID, error) {
+		err := q.Execute(ctx)
+		return response, err
+	})
+}
+
+// XXX_GraphQLType is an internal function. It returns the native GraphQL type name
+func (r *PipelineReleaseResult) XXX_GraphQLType() string {
+	return "PipelineReleaseResult"
+}
+
+// XXX_GraphQLIDType is an internal function. It returns the native GraphQL type name for the ID of this object
+func (r *PipelineReleaseResult) XXX_GraphQLIDType() string {
+	return "ID"
+}
+
+// XXX_GraphQLID is an internal function. It returns the underlying type ID
+func (r *PipelineReleaseResult) XXX_GraphQLID(ctx context.Context) (string, error) {
+	id, err := r.ID(ctx)
+	if err != nil {
+		return "", err
+	}
+	return string(id), nil
+}
+
+func (r *PipelineReleaseResult) MarshalJSON() ([]byte, error) {
+	id, err := r.ID(marshalCtx)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(id)
+}
+func (r *PipelineReleaseResult) UnmarshalJSON(bs []byte) error {
+	var id string
+	err := json.Unmarshal(bs, &id)
+	if err != nil {
+		return err
+	}
+	*r = PipelineReleaseResult{query: selectNode(Connect().QueryBuilder(), id, "PipelineReleaseResult")}
+	return nil
+}
+
+// The image reference of the published serving image.
+func (r *PipelineReleaseResult) ImageRef(ctx context.Context) (string, error) {
+	if r.imageRef != nil {
+		return *r.imageRef, nil
+	}
+	q := r.query.Select("imageRef")
+
+	var response string
+
+	q = q.Bind(&response)
+	return response, q.Execute(ctx)
+}
+
+func (r *PipelineReleaseResult) ModelDirectory() *Directory {
+	q := r.query.Select("modelDirectory")
 
 	return new(Directory).WithGraphQLQuery(q)
 }

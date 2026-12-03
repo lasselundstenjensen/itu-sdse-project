@@ -20,6 +20,16 @@ type Pipeline struct {
 	DataPointers *dagger.Directory
 }
 
+type ReleaseResult struct {
+	// The image reference of the published serving image.
+	ImageRef string
+
+	// The URL of the deployed Azure Web App, if deploy=true.
+	DeployedUrl string
+
+	ModelDirectory *dagger.Directory
+}
+
 // Constructor for a new Pipeline. Defines the base image and source directory.
 func New(
 	ws *dagger.Workspace,
@@ -98,4 +108,39 @@ func (m *Pipeline) Train(ctx context.Context) (*dagger.Directory, error) {
 	return ctr.Directory("/src").Filter(core.DirectoryFilterOpts{
 		Include: []string{"mlflow-state/", "artifacts/"},
 	}), nil
+}
+
+// Release runs train -> export -> publish -> deploy in one engine session.
+// Pass deploy=false to stop after publishing.
+func (m *Pipeline) Release(
+	ctx context.Context,
+	owner string,
+	tag string,
+	token *dagger.Secret,
+	clientId *dagger.Secret,
+	clientSecret *dagger.Secret,
+	tenantId *dagger.Secret,
+	subscriptionId *dagger.Secret,
+	// +default=true
+	deploy bool,
+	// +default="mcr.microsoft.com/azure-cli:latest"
+	azureCliImage string,
+	// +default="norwayeast"
+	location string,
+) (ReleaseResult, error) {
+	trained, err := m.Train(ctx)
+	if err != nil {
+		return ReleaseResult{}, err
+	}
+	exported, err := m.Export(ctx, trained)
+	if err != nil {
+		return ReleaseResult{}, err
+	}
+	ref, err := m.Publish(ctx, exported, owner, tag, token, "")
+	if err != nil || !deploy {
+		return ReleaseResult{ModelDirectory: exported, ImageRef: ref, DeployedUrl: ""}, err
+	}
+	url, err := m.Deploy(ctx, owner, tag, clientId, clientSecret, tenantId, subscriptionId,
+		azureCliImage, location)
+	return ReleaseResult{ModelDirectory: exported, ImageRef: ref, DeployedUrl: url}, err
 }
