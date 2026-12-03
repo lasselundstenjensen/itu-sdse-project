@@ -34,7 +34,7 @@ jobs:
           version: "v1.0.0-beta.25"
           verb: shell
           args: >-
-            release
+            -c 'release
             --owner=${{ github.repository_owner }}
             --tag=${{ github.sha }}
             --token=env://GITHUB_TOKEN
@@ -45,7 +45,7 @@ jobs:
             --deploy=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
             | model-directory
             | directory models/model
-            | export models/model
+            | export models/model'
           
       - name: Upload model artifact
         uses: actions/upload-artifact@v4
