@@ -14,6 +14,7 @@ Run from the project root:  python -m bsops_the_final.serving
 """
 
 import json
+import os
 from pathlib import Path
 import urllib.error
 import urllib.request
@@ -57,10 +58,14 @@ def _upstream_health():
 @app.get("/health")
 def health():
     if scoring_proc is not None and scoring_proc.poll() is not None:
-        return Response(content='{"status": "error"}', status_code=503, media_type="application/json")
+        return Response(
+            content='{"status": "error"}', status_code=503, media_type="application/json"
+        )
     if _upstream_health() == 200:
         return Response(content='{"status": "ok"}', media_type="application/json")
-    return Response(content='{"status": "loading"}', status_code=503, media_type="application/json")
+    return Response(
+        content='{"status": "loading"}', status_code=503, media_type="application/json"
+    )
 
 
 @app.get("/version")
@@ -69,8 +74,11 @@ def version():
     version_file = Path(model_path) / "version.json"
     if version_file.exists():
         with open(version_file) as f:
-            return json.load(f)
-    return {"model_version": "unknown", "trained_at": None}
+            info = json.load(f)
+    else:
+        info = {"model_version": "unknown", "trained_at": None}
+    info["image_tag"] = os.environ.get("IMAGE_TAG")
+    return info
 
 
 @app.post("/invocations")
