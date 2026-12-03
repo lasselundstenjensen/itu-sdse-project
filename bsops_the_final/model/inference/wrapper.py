@@ -12,10 +12,21 @@ import torchvision.transforms as transforms
 import numpy as np
 import torch
 
+
 class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
     """Wrapper that logs inference requests and returns predictions."""
 
-    def __init__(self, log_path: str | Path, image_size: tuple[int, int], transform_mean: list[float], transform_std:list[float], threshold: float, model=None, model_path: str | Path | None = None, verbose=False):
+    def __init__(
+        self,
+        log_path: str | Path,
+        image_size: tuple[int, int],
+        transform_mean: list[float],
+        transform_std: list[float],
+        threshold: float,
+        model=None,
+        model_path: str | Path | None = None,
+        verbose=False,
+    ):
         self.model = model
         self.model_path = model_path
         self.log_path = Path(log_path)
@@ -23,11 +34,13 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
         self.verbose = verbose
 
         # Transform for preprocessing images (same as training, no augmentation)
-        self.transform = transforms.Compose([
-            transforms.Resize(image_size),
-            transforms.ToTensor(),
-            transforms.Normalize(mean=transform_mean, std=transform_std),
-        ])
+        self.transform = transforms.Compose(
+            [
+                transforms.Resize(image_size),
+                transforms.ToTensor(),
+                transforms.Normalize(mean=transform_mean, std=transform_std),
+            ]
+        )
 
         # Device for inference
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -46,7 +59,9 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
             print("Loading SimpleLoggingWrapper context...")
         if self.model is None:
             if self.model_path and Path(self.model_path).exists():
-                checkpoint = torch.load(self.model_path, map_location=self.device, weights_only=False)
+                checkpoint = torch.load(
+                    self.model_path, map_location=self.device, weights_only=False
+                )
                 self.model = self._create_model_from_checkpoint(checkpoint)
             else:
                 raise FileNotFoundError("Could not find model file")
@@ -56,13 +71,13 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
             print("SimpleLoggingWrapper context loaded successfully!")
 
     def _create_model_from_checkpoint(self, checkpoint):
-        architecture = checkpoint.get('architecture', 'SimpleCNN')
-        if architecture == 'SimpleCNN':
+        architecture = checkpoint.get("architecture", "SimpleCNN")
+        if architecture == "SimpleCNN":
             model = SimpleCNN()
         else:
             raise ValueError(f"Unknown architecture: {architecture}")
-        if 'model_state_dict' in checkpoint:
-            model.load_state_dict(checkpoint['model_state_dict'])
+        if "model_state_dict" in checkpoint:
+            model.load_state_dict(checkpoint["model_state_dict"])
         else:
             model.load_state_dict(checkpoint)
         return model
@@ -75,7 +90,7 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
         try:
             logs = []
             if self.log_path.exists():
-                with open(self.log_path, 'r') as f:
+                with open(self.log_path, "r") as f:
                     try:
                         logs = json.load(f)
                         if not isinstance(logs, list):
@@ -85,7 +100,7 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
 
             logs.append(request_data)
 
-            with open(self.log_path, 'w') as f:
+            with open(self.log_path, "w") as f:
                 json.dump(logs, f, indent=2)
         except Exception as e:
             if self.verbose:
@@ -94,7 +109,7 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
     def preprocess_image(self, image_input):
         """Preprocess a single image: path, raw bytes or base64 string."""
         if isinstance(image_input, bytes):
-            image = Image.open(BytesIO(image_input)).convert('RGB')
+            image = Image.open(BytesIO(image_input)).convert("RGB")
         elif isinstance(image_input, str):
             path = None
             try:
@@ -104,13 +119,13 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
             except OSError:
                 path = None
             if path is not None:
-                image = Image.open(path).convert('RGB')
+                image = Image.open(path).convert("RGB")
             else:
                 # Treat as base64-encoded image data (the portable contract
                 # for containerized serving)
                 try:
                     decoded_bytes = base64.b64decode(image_input)
-                    image = Image.open(BytesIO(decoded_bytes)).convert('RGB')
+                    image = Image.open(BytesIO(decoded_bytes)).convert("RGB")
                 except Exception as e:
                     raise ValueError(
                         f"Cannot process string input '{image_input[:50]}...': "
@@ -118,11 +133,13 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
                     )
         elif isinstance(image_input, Path):
             if image_input.exists():
-                image = Image.open(image_input).convert('RGB')
+                image = Image.open(image_input).convert("RGB")
             else:
                 raise FileNotFoundError(f"File not found: {image_input}")
         else:
-            raise TypeError(f"Unsupported image input type: {type(image_input)}. Expected str, Path, or bytes.")
+            raise TypeError(
+                f"Unsupported image input type: {type(image_input)}. Expected str, Path, or bytes."
+            )
 
         return self.transform(image).unsqueeze(0)
 
@@ -133,15 +150,19 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
 
         # Handle different input formats
         if isinstance(model_input, dict):
-            if 'instances' in model_input:
-                image_inputs = model_input['instances']
-            elif 'data' in model_input:
-                image_inputs = model_input['data']
+            if "instances" in model_input:
+                image_inputs = model_input["instances"]
+            elif "data" in model_input:
+                image_inputs = model_input["data"]
             else:
                 # Try to extract inputs from any key
                 for key, value in model_input.items():
-                    if isinstance(value, (list, str, np.ndarray, bytes)) or isinstance(value, Path):
-                        image_inputs = [value] if isinstance(value, (str, Path, np.ndarray, bytes)) else value
+                    if isinstance(value, (list, str, np.ndarray, bytes)) or isinstance(
+                        value, Path
+                    ):
+                        image_inputs = (
+                            [value] if isinstance(value, (str, Path, np.ndarray, bytes)) else value
+                        )
                         break
                 else:
                     raise ValueError(f"Could not extract image inputs from input: {model_input}")
@@ -182,13 +203,15 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
                 confidences.append(round(float(prob), 4))
                 raw_outputs.append(round(float(prob), 4))
 
-                image_identifier = "<bytes>" if isinstance(image_input, bytes) else str(image_input)
+                image_identifier = (
+                    "<bytes>" if isinstance(image_input, bytes) else str(image_input)
+                )
                 log_entry = {
-                    'timestamp': timestamp,
-                    'image_path': image_identifier,
-                    'prediction': int(pred),
-                    'confidence': float(prob),
-                    'raw_output': float(prob),
+                    "timestamp": timestamp,
+                    "image_path": image_identifier,
+                    "prediction": int(pred),
+                    "confidence": float(prob),
+                    "raw_output": float(prob),
                 }
                 self._log_request(log_entry)
                 if self.verbose:
@@ -202,8 +225,8 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
                 raw_outputs.append(None)
 
         return {
-            'predictions': predictions,
-            'confidences': confidences,
-            'raw_outputs': raw_outputs,
-            'num_samples': len(image_inputs),
+            "predictions": predictions,
+            "confidences": confidences,
+            "raw_outputs": raw_outputs,
+            "num_samples": len(image_inputs),
         }

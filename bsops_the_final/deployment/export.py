@@ -35,14 +35,24 @@ def resolve_model_uri():
         if versions:
             mv = max(versions, key=lambda v: int(v.version))
             source = getattr(mv, "source", None) or mv.storage_location
-            return source, f"{model_name} version {mv.version} (newest registered; no Production alias)"
+            return (
+                source,
+                f"{model_name} version {mv.version} (newest registered; no Production alias)",
+            )
     except Exception:
         pass
 
-    runs = mlflow.search_runs(experiment_names=[experiment_name], max_results=1, order_by=["start_time DESC"])
+    runs = mlflow.search_runs(
+        experiment_names=[experiment_name], max_results=1, order_by=["start_time DESC"]
+    )
     if runs.empty:
-        raise RuntimeError(f"No registered {model_name} model and no runs in experiment {experiment_name} - nothing to export")
-    return f"runs:/{runs.iloc[0].run_id}/{artifact_path}", "latest run artifact (nothing registered)"
+        raise RuntimeError(
+            f"No registered {model_name} model and no runs in experiment {experiment_name} - nothing to export"
+        )
+    return (
+        f"runs:/{runs.iloc[0].run_id}/{artifact_path}",
+        "latest run artifact (nothing registered)",
+    )
 
 
 def export_model(version):
@@ -65,7 +75,9 @@ def export_model(version):
     # Bake the version info into the export for the /version endpoint
     try:
         prod_mv = client.get_model_version_by_alias(name=model_name, alias="Production")
-        trained_at = datetime.fromtimestamp(client.get_run(prod_mv.run_id).info.start_time / 1000, tz=timezone.utc).isoformat()
+        trained_at = datetime.fromtimestamp(
+            client.get_run(prod_mv.run_id).info.start_time / 1000, tz=timezone.utc
+        ).isoformat()
         version_info = {"model_version": str(prod_mv.version), "trained_at": trained_at}
     except Exception:
         version_info = {"model_version": str(version), "trained_at": None}

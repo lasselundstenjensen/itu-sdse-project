@@ -1,5 +1,6 @@
 import torch.nn as nn
 
+
 class SimpleCNN(nn.Module):
     """
     Simple CNN for binary classification of glass vial images.

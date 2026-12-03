@@ -7,9 +7,9 @@ import csv
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from ..cfg import (
-                  S3_ENDPOINT,
-                  S3_BUCKET,
-                  )
+    S3_ENDPOINT,
+    S3_BUCKET,
+)
 
 
 def load_image_dataset(image_data_dir, metadata_path):
@@ -40,15 +40,17 @@ def load_image_dataset(image_data_dir, metadata_path):
 
     return image_dataset
 
+
 def _setup_s3_client():
     """Create a boto3 S3 client configured for Hetzner's public bucket."""
     return boto3.client(
-        's3',
+        "s3",
         endpoint_url=S3_ENDPOINT,
-        aws_access_key_id='',
-        aws_secret_access_key='',
-        config=Config(signature_version=UNSIGNED)
+        aws_access_key_id="",
+        aws_secret_access_key="",
+        config=Config(signature_version=UNSIGNED),
     )
+
 
 def _download_file_with_boto3(s3_client, key, output_path):
     """Download a single file from S3 using boto3."""
@@ -62,10 +64,12 @@ def _download_file_with_boto3(s3_client, key, output_path):
         print(f"Failed to download {key}: {e}")
         return False
 
+
 def _get_s3_key_from_url(url):
     # URL format: https://itudsip.hel1.your-objectstorage.com/data/images/metadata.csv
     # Bucket: data, Key: images/metadata.csv
     return url.replace(f"{S3_ENDPOINT}/{S3_BUCKET}/", "")
+
 
 def download_with_dvc(url, out_path):
     """Download a single file (DVC-compatible interface)."""
@@ -77,6 +81,7 @@ def download_with_dvc(url, out_path):
     key = _get_s3_key_from_url(url)
     s3_client.download_file(S3_BUCKET, key, str(out_path))
     print(f"Downloaded {url} to {out_path}")
+
 
 def download_files_from_metadata(metadata_path, output_dir, prefix=""):
     """Download all files listed in a metadata csv from the object store."""
@@ -110,7 +115,10 @@ def download_files_from_metadata(metadata_path, output_dir, prefix=""):
                 else:
                     failed_count += 1
 
-    print(f"Downloaded {downloaded_count} images, skipped {skipped_count} existing, failed {failed_count}")
+    print(
+        f"Downloaded {downloaded_count} images, skipped {skipped_count} existing, failed {failed_count}"
+    )
+
 
 def pull_data_from_dvc(metadata_path, image_data_dir, test_metadata_path, test_data_dir):
     """Pull the training and test images listed in the metadata from the object store."""
