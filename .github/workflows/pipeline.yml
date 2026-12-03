@@ -1,0 +1,31 @@
+name: Run Dagger Python Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache-dependency-path: ci/go.sum
+
+      - name: Run Dagger pipeline
+        working-directory: ./ci
+        run: go run main.go
+
+      - name: Upload MLflow database and artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-state
+          path: mlruns/ #!! Has to match the folder exported by the Dagger/Go file
