@@ -343,6 +343,27 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 				}
 			}
 			return (*Pipeline).ServingImage(&parent, exported), nil
+		case "SmokeTest":
+			var parent Pipeline
+			err = json.Unmarshal(parentJSON, &parent)
+			if err != nil {
+				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
+			}
+			var url string
+			if inputArgs["url"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["url"]), &url)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg url", err))
+				}
+			}
+			var expectedTag string
+			if inputArgs["expectedTag"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["expectedTag"]), &expectedTag)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg expectedTag", err))
+				}
+			}
+			return (*Pipeline).SmokeTest(&parent, ctx, url, expectedTag)
 		case "Train":
 			var parent Pipeline
 			err = json.Unmarshal(parentJSON, &parent)

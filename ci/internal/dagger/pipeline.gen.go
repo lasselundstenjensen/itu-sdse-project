@@ -20,6 +20,7 @@ type Pipeline struct { // pipeline (../../:0:0)
 	deploy           *string
 	id               *ID
 	publish          *string
+	smokeTest        *string
 }
 
 func (r *Pipeline) WithGraphQLQuery(q *querybuilder.Selection) *Pipeline {
@@ -264,6 +265,32 @@ func (r *Pipeline) ServingImage(exported *Directory) *Container {
 	q = q.Arg("exported", exported)
 
 	return new(Container).WithGraphQLQuery(q)
+}
+
+// PipelineSmokeTestOpts contains options for Pipeline.SmokeTest
+type PipelineSmokeTestOpts struct {
+	// Expected IMAGE_TAG reported by /version (e.g. the commit SHA).
+	ExpectedTag string
+}
+
+// SmokeTest runs bsops_the_final.serving.smoke_test against a running serving endpoint.
+func (r *Pipeline) SmokeTest(ctx context.Context, url string, opts ...PipelineSmokeTestOpts) (string, error) {
+	if r.smokeTest != nil {
+		return *r.smokeTest, nil
+	}
+	q := r.query.Select("smokeTest")
+	for i := len(opts) - 1; i >= 0; i-- {
+		// `expectedTag` optional argument
+		if !querybuilder.IsZeroValue(opts[i].ExpectedTag) {
+			q = q.Arg("expectedTag", opts[i].ExpectedTag)
+		}
+	}
+	q = q.Arg("url", url)
+
+	var response string
+
+	q = q.Bind(&response)
+	return response, q.Execute(ctx)
 }
 
 // Train runs the training script on the data pulled by LoadData.

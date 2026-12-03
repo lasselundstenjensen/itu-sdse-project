@@ -79,6 +79,7 @@ func (m *Pipeline) Publish(
 		username = owner
 	}
 	return m.ServingImage(exported).
+		WithEnvVariable("IMAGE_TAG", tag).
 		WithRegistryAuth("ghcr.io", username, token).
 		Publish(ctx, fmt.Sprintf("ghcr.io/%s/model-serve:%s", owner, tag))
 }
@@ -119,5 +120,31 @@ func (m *Pipeline) Deploy(
 		// Deploying has side effects: never reuse a cached run of this exec.
 		WithEnvVariable("CACHE_BUSTER", time.Now().UTC().Format(time.RFC3339Nano)).
 		WithExec([]string{"bash", "scripts/azure/deploy.sh", owner, tag}).
+		Stdout(ctx)
+}
+
+// SmokeTest runs bsops_the_final.serving.smoke_test against a running serving endpoint.
+//
+// +cache="never"
+func (m *Pipeline) SmokeTest(
+	ctx context.Context,
+	// Base URL of the running serving API, e.g. https://mlops-itu-jtk....azurecontainerapps.io
+	url string,
+	// Expected IMAGE_TAG reported by /version (e.g. the commit SHA).
+	// +optional
+	expectedTag string,
+) (string, error) {
+	dataDir := m.LoadData()
+
+	args := []string{"python", "-m", "bsops_the_final.serving.smoke_test", url}
+	if expectedTag != "" {
+		args = append(args, expectedTag)
+	}
+
+	return m.Container().
+		WithDirectory("/src/bsops_the_final", m.Source.Directory("bsops_the_final")).
+		WithDirectory("/src/data", dataDir).
+		WithEnvVariable("CACHE_BUSTER", time.Now().UTC().Format(time.RFC3339Nano)).
+		WithExec(args).
 		Stdout(ctx)
 }

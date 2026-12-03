@@ -3,6 +3,8 @@ package pipeline
 import (
 	"context"
 	"dagger/pipeline/internal/dagger"
+	"encoding/json"
+	"fmt"
 
 	"dagger.io/dagger/core"
 )
@@ -140,7 +142,22 @@ func (m *Pipeline) Release(
 	if err != nil || !deploy {
 		return ReleaseResult{ModelDirectory: exported, ImageRef: ref, DeployedUrl: ""}, err
 	}
-	url, err := m.Deploy(ctx, owner, tag, clientId, clientSecret, tenantId, subscriptionId,
+	deployOut, err := m.Deploy(ctx, owner, tag, clientId, clientSecret, tenantId, subscriptionId,
 		azureCliImage, location)
-	return ReleaseResult{ModelDirectory: exported, ImageRef: ref, DeployedUrl: url}, err
+	if err != nil {
+		return ReleaseResult{ModelDirectory: exported, ImageRef: ref, DeployedUrl: ""}, err
+	}
+
+	var deployInfo struct {
+		URL string `json:"url"`
+	}
+	if err := json.Unmarshal([]byte(deployOut), &deployInfo); err != nil {
+		return ReleaseResult{ModelDirectory: exported, ImageRef: ref, DeployedUrl: ""}, fmt.Errorf("parse deploy output JSON: %w (output: %q)", err, deployOut)
+	}
+
+	if _, err := m.SmokeTest(ctx, deployInfo.URL, tag); err != nil {
+		return ReleaseResult{ModelDirectory: exported, ImageRef: ref, DeployedUrl: deployInfo.URL}, err
+	}
+
+	return ReleaseResult{ModelDirectory: exported, ImageRef: ref, DeployedUrl: deployInfo.URL}, nil
 }
