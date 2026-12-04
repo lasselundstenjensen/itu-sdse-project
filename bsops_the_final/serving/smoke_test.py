@@ -14,6 +14,7 @@ from pathlib import Path
 from pprint import pprint
 import sys
 import time
+from urllib.parse import urlparse
 
 import pandas as pd
 import requests
@@ -59,6 +60,9 @@ def test_endpoint(base_url, expected_tag=None):
     infer_data = r.json()
     pprint(infer_data)
     preds = infer_data.get("predictions") if isinstance(infer_data, dict) else None
+    # The server nests the result: {"predictions": {"predictions": [...], "confidences": [...], ...}}
+    if isinstance(preds, dict):
+        preds = preds.get("predictions")
     if not isinstance(preds, list) or len(preds) != 1:
         raise AssertionError(f"Unexpected /infer response: {infer_data}")
 
@@ -81,20 +85,29 @@ def test_endpoint(base_url, expected_tag=None):
         raise AssertionError(f"Unexpected /health response: {health_data}")
 
 
+def is_local(base_url):
+    return urlparse(base_url).hostname in {"localhost", "127.0.0.1", "::1"}
+
+
 def check_drift(base_url):
-    logs = load_inference_logs(inference_log_path)
-    print(f"Logged requests: {len(logs)}")
-    pprint(logs[-3:])
+    # The inference log lives on the server's disk, so the local check only makes
+    # sense when the server runs on this machine
+    if is_local(base_url):
+        logs = load_inference_logs(inference_log_path)
+        print(f"Logged requests: {len(logs)}")
+        pprint(logs[-3:])
 
-    baseline = load_baseline_stats()
-    drift_results = detect_drift(logs, days=drift_default_days, baseline_stats=baseline)
-    print("\nDrift check results:")
-    pprint(drift_results)
+        baseline = load_baseline_stats()
+        drift_results = detect_drift(logs, days=drift_default_days, baseline_stats=baseline)
+        print("\nDrift check results:")
+        pprint(drift_results)
 
-    if drift_results["overall_drift_detected"]:
-        print("\n!! Drift detected - time to retrain and redeploy")
+        if drift_results["overall_drift_detected"]:
+            print("\n!! Drift detected - time to retrain and redeploy")
+        else:
+            print("\nNo drift detected")
     else:
-        print("\nNo drift detected")
+        print("Remote target: skipping local drift check (inference log is not on this machine)")
 
     # The endpoint does the same check over HTTP
     r_drift = requests.get(f"{base_url}/drift", timeout=30)

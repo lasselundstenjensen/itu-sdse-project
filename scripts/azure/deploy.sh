@@ -34,7 +34,7 @@ if [[ -f "$ENV_FILE" ]]; then
 fi
 
 RG="${AZ_RG:-mlops-itu-rg}"
-LOC="${AZ_LOC:-norwayeast}"
+LOC="${AZ_LOC:-swedencentral}"
 ENV_NAME="${AZ_ENV:-mlops-itu-env}"
 APP="${AZ_APP:-mlops-itu-jtk}"
 SUB="${AZURE_SUBSCRIPTION_ID:?AZURE_SUBSCRIPTION_ID not set (run bootstrap-sp.sh or export it)}"
