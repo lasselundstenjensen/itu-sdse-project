@@ -125,7 +125,7 @@ torch.save(
         "architecture": SimpleCNN.__name__,
         "input_shape": (3, image_size[0], image_size[1]),
         "output_shape": (1,),
-        "threshold": optimal_threshold,
+        "threshold": threshold,
         "num_classes": num_classes,
     },
     pytorch_model_path,
@@ -141,7 +141,7 @@ wrapper = SimpleLoggingWrapper(
     image_size=image_size,
     transform_mean=transform_mean,
     transform_std=transform_std,
-    threshold=optimal_threshold,
+    threshold=threshold,
     model=cnn_model,
 )
 mlflow.pyfunc.log_model(artifact_path, python_model=wrapper)
