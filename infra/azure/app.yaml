@@ -12,6 +12,7 @@
 #   __SUBSCRIPTION_ID__  your Azure subscription ID
 #   __RESOURCE_GROUP__   resource group holding the Container Apps environment
 #   __ENVIRONMENT__      name of the Container Apps environment
+#   __LOCATION__         Azure region (must match the environment's region)
 #
 # Deploy with:
 #   az containerapp create -g __RESOURCE_GROUP__ --yaml azure-app.yml
@@ -19,8 +20,8 @@
 
 name: mlops-itu-jtk
 type: Microsoft.App/containerApps
-# Frankfurt equivalent of fra1. Must match the environment's region.
-location: Norway East
+# Filled from --location / AZ_LOC. Must match the environment's region.
+location: __LOCATION__
 
 properties:
   managedEnvironmentId: /subscriptions/__SUBSCRIPTION_ID__/resourceGroups/__RESOURCE_GROUP__/providers/Microsoft.App/managedEnvironments/__ENVIRONMENT__
