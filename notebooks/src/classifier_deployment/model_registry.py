@@ -1,14 +1,13 @@
-from mlflow_setup import mlflow
 from mlflow.tracking import MlflowClient
-
-client = MlflowClient()
-
+import mlflow
+   
 def get_production_model(model_name: str):
     """Fetch the current production model, by alias or by stage.
 
     Returns (model_uri, version, run_id) or (None, None, None) if there is
     no model in production yet.
     """
+    client = MlflowClient()
     # First, try to get the model with the alias "Production"
     try:
         model = client.get_model_version_by_alias(name=model_name, alias="Production")
@@ -40,25 +39,25 @@ def get_production_score(prod_run_id: str):
         )
     )
 
-def compare_models(best_run,prod_model_score: float | None):
+def compare_models(best_run,prod_run_id,prod_model_score: float | None):
     train_model_score = best_run.get("metrics.test_f1_score")
     if prod_model_score is None:
         return {
             "promote": True,
-            "selected_run_id": best_run["run_id"],
+            "winner_run_id": best_run["run_id"],
         }
 
     if train_model_score > prod_model_score:
         return {
             "promote": True,
-            "selected_run_id": best_run["run_id"],
+            "winner_run_id": best_run["run_id"],
             "candidate_score": train_model_score,
             "production_score": prod_model_score,
         }
     else:
         return {
         "promote": False,
-        "selected_run_id": None,
+        "winner_run_id": prod_run_id,
         "candidate_score": train_model_score,
         "production_score": prod_model_score,
     }
