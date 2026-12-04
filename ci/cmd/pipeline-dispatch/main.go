@@ -47,8 +47,11 @@ var functions = []functionSpec{
 	{Name: "export", Receiver: "Pipeline", FnName: "Export", Args: map[string]argumentSpec{"trained": {Required: false, Default: "", Encoding: "string"}}},
 	{Name: "loadData", Receiver: "Pipeline", FnName: "LoadData", Args: map[string]argumentSpec{}},
 	{Name: "publish", Receiver: "Pipeline", FnName: "Publish", Args: map[string]argumentSpec{"exported": {Required: false, Default: "", Encoding: "string"}, "owner": {Required: true, Default: "", Encoding: "string"}, "tag": {Required: true, Default: "", Encoding: "string"}, "token": {Required: false, Default: "", Encoding: "string"}, "username": {Required: false, Default: "", Encoding: "string"}}},
+	{Name: "release", Receiver: "Pipeline", FnName: "Release", Args: map[string]argumentSpec{"owner": {Required: true, Default: "", Encoding: "string"}, "tag": {Required: true, Default: "", Encoding: "string"}, "token": {Required: false, Default: "", Encoding: "string"}, "clientId": {Required: false, Default: "", Encoding: "string"}, "clientSecret": {Required: false, Default: "", Encoding: "string"}, "tenantId": {Required: false, Default: "", Encoding: "string"}, "subscriptionId": {Required: false, Default: "", Encoding: "string"}, "deploy": {Required: false, Default: "true", Encoding: "json"}, "azureCliImage": {Required: false, Default: "\"mcr.microsoft.com/azure-cli:latest\"", Encoding: "string"}, "location": {Required: false, Default: "\"norwayeast\"", Encoding: "string"}}},
 	{Name: "servingImage", Receiver: "Pipeline", FnName: "ServingImage", Args: map[string]argumentSpec{"exported": {Required: false, Default: "", Encoding: "string"}}},
+	{Name: "smokeTest", Receiver: "Pipeline", FnName: "SmokeTest", Args: map[string]argumentSpec{"url": {Required: true, Default: "", Encoding: "string"}, "expectedTag": {Required: false, Default: "", Encoding: "string"}}},
 	{Name: "train", Receiver: "Pipeline", FnName: "Train", Args: map[string]argumentSpec{}},
+	{Name: "releaseResult", Receiver: "ReleaseResult", FnName: "", Args: map[string]argumentSpec{}},
 }
 
 func main() {

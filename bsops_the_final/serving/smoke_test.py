@@ -26,17 +26,23 @@ def wait_until_ready(base_url):
     # Wait for the scoring server to come up (loading torch takes a while)
     for attempt in range(120):
         try:
-            r = requests.get(f"{base_url}/health", timeout=2)
+            r = requests.get(f"{base_url}/health", timeout=5)
             print(f"[{attempt}] /health -> {r.status_code} {r.text.strip()}")
             if r.status_code == 200:
                 print("Model server is ready!")
-                break
+                return
+            if r.status_code == 503 and r.headers.get("content-type", "").startswith(
+                "application/json"
+            ):
+                if r.json().get("status") == "error":
+                    raise RuntimeError(f"Scoring server failed to start: {r.text.strip()}")
         except requests.RequestException:
             print(f"[{attempt}] waiting for the API server...")
         time.sleep(2)
+    raise TimeoutError(f"Model server at {base_url} did not become ready in time")
 
 
-def test_endpoint(base_url):
+def test_endpoint(base_url, expected_tag=None):
     test_metadata = pd.read_csv(test_metadata_path)
     sample_file = test_metadata.iloc[0]["filename"]
     sample_label = int(test_metadata.iloc[0]["class"])
@@ -49,10 +55,30 @@ def test_endpoint(base_url):
 
     r = requests.post(f"{base_url}/infer", json=payload, timeout=60)
     print("POST /infer ->", r.status_code)
-    pprint(r.json())
+    r.raise_for_status()
+    infer_data = r.json()
+    pprint(infer_data)
+    preds = infer_data.get("predictions") if isinstance(infer_data, dict) else None
+    if not isinstance(preds, list) or len(preds) != 1:
+        raise AssertionError(f"Unexpected /infer response: {infer_data}")
 
-    print("GET /version ->", requests.get(f"{base_url}/version").json())
-    print("GET /health  ->", requests.get(f"{base_url}/health").json())
+    r_ver = requests.get(f"{base_url}/version", timeout=10)
+    r_ver.raise_for_status()
+    ver_data = r_ver.json()
+    print("GET /version ->", ver_data)
+    if not isinstance(ver_data, dict) or "model_version" not in ver_data:
+        raise AssertionError(f"Unexpected /version response: {ver_data}")
+    if expected_tag and ver_data.get("image_tag") != expected_tag:
+        raise AssertionError(
+            f"Image tag mismatch: expected {expected_tag!r}, got {ver_data.get('image_tag')!r}"
+        )
+
+    r_health = requests.get(f"{base_url}/health", timeout=10)
+    r_health.raise_for_status()
+    health_data = r_health.json()
+    print("GET /health  ->", health_data)
+    if health_data != {"status": "ok"}:
+        raise AssertionError(f"Unexpected /health response: {health_data}")
 
 
 def check_drift(base_url):
@@ -71,15 +97,20 @@ def check_drift(base_url):
         print("\nNo drift detected")
 
     # The endpoint does the same check over HTTP
+    r_drift = requests.get(f"{base_url}/drift", timeout=30)
+    r_drift.raise_for_status()
+    drift_http = r_drift.json()
     print("\nGET /drift ->")
-    pprint(requests.get(f"{base_url}/drift").json())
+    pprint(drift_http)
+    if not isinstance(drift_http, dict) or "overall_drift_detected" not in drift_http:
+        raise AssertionError(f"Unexpected /drift response: {drift_http}")
 
 
-def main(base_url=f"http://localhost:{port}"):
+def main(base_url=f"http://localhost:{port}", expected_tag=None):
     wait_until_ready(base_url)
-    test_endpoint(base_url)
+    test_endpoint(base_url, expected_tag=expected_tag)
     check_drift(base_url)
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:2])
+    main(*sys.argv[1:3])

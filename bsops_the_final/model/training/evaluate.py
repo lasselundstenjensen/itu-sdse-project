@@ -13,17 +13,18 @@ import mlflow
 
 from ...cfg import threshold
 
+
 def evaluate_cnn_model(model, test_loader, threshold=threshold, device=None, verbose=False):
     """Evaluate the model on the test set: accuracy, F1, precision, recall, ROC-AUC."""
     if verbose:
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print("EVALUATING CNN MODEL")
-        print(f"{'='*60}")
+        print(f"{'=' * 60}")
         print(f"Test batches: {len(test_loader)}")
         print(f"Threshold: {threshold}")
 
     if device is None:
-            device = torch.device("cpu")
+        device = torch.device("cpu")
 
     model.eval()
 
@@ -51,9 +52,9 @@ def evaluate_cnn_model(model, test_loader, threshold=threshold, device=None, ver
     all_probs = np.array(all_probs)
 
     accuracy = accuracy_score(all_labels, all_preds)
-    f1 = f1_score(all_labels, all_preds, average='binary')
-    precision = precision_score(all_labels, all_preds, average='binary')
-    recall = recall_score(all_labels, all_preds, average='binary')
+    f1 = f1_score(all_labels, all_preds, average="binary")
+    precision = precision_score(all_labels, all_preds, average="binary")
+    recall = recall_score(all_labels, all_preds, average="binary")
     roc_auc = roc_auc_score(all_labels, all_probs)
 
     conf_matrix = confusion_matrix(all_labels, all_preds)
@@ -80,11 +81,11 @@ def evaluate_cnn_model(model, test_loader, threshold=threshold, device=None, ver
     mlflow.log_metric("test_roc_auc", roc_auc)
 
     return {
-        'accuracy': accuracy,
-        'f1_score': f1,
-        'precision': precision,
-        'recall': recall,
-        'roc_auc': roc_auc,
-        'confusion_matrix': conf_matrix.tolist(),
-        'classification_report': class_report,
+        "accuracy": accuracy,
+        "f1_score": f1,
+        "precision": precision,
+        "recall": recall,
+        "roc_auc": roc_auc,
+        "confusion_matrix": conf_matrix.tolist(),
+        "classification_report": class_report,
     }

@@ -3,7 +3,10 @@ import numpy as np
 
 from ...cfg import threshold
 
-def compute_baseline_statistics(model, data_loader, device=None, feature_layer="fc1", threshold=threshold, verbose=False):
+
+def compute_baseline_statistics(
+    model, data_loader, device=None, feature_layer="fc1", threshold=threshold, verbose=False
+):
     """Compute baseline statistics for drift detection from a dataset."""
     if verbose:
         print(f"\nComputing baseline statistics for drift detection...")
@@ -11,7 +14,7 @@ def compute_baseline_statistics(model, data_loader, device=None, feature_layer="
 
     if device is None:
         device = torch.device("cpu")
-    
+
     model.eval()
 
     image_means = []
@@ -29,6 +32,7 @@ def compute_baseline_statistics(model, data_loader, device=None, feature_layer="
 
     # Hook to capture embeddings
     embeddings = []
+
     def embedding_hook(module, input, output):
         embeddings.append(output.detach().cpu().numpy())
 
@@ -73,33 +77,33 @@ def compute_baseline_statistics(model, data_loader, device=None, feature_layer="
         image_stds = np.array(image_stds)
 
         baseline_stats = {
-            'image_statistics': {
-                'mean_r': float(np.mean(image_means[:, 0])),
-                'mean_g': float(np.mean(image_means[:, 1])),
-                'mean_b': float(np.mean(image_means[:, 2])),
-                'std_r': float(np.mean(image_stds[:, 0])),
-                'std_g': float(np.mean(image_stds[:, 1])),
-                'std_b': float(np.mean(image_stds[:, 2])),
+            "image_statistics": {
+                "mean_r": float(np.mean(image_means[:, 0])),
+                "mean_g": float(np.mean(image_means[:, 1])),
+                "mean_b": float(np.mean(image_means[:, 2])),
+                "std_r": float(np.mean(image_stds[:, 0])),
+                "std_g": float(np.mean(image_stds[:, 1])),
+                "std_b": float(np.mean(image_stds[:, 2])),
             },
-            'class_distribution': {
-                'class_0_count': class_counts[0],
-                'class_1_count': class_counts[1],
-                'total': class_counts[0] + class_counts[1],
+            "class_distribution": {
+                "class_0_count": class_counts[0],
+                "class_1_count": class_counts[1],
+                "total": class_counts[0] + class_counts[1],
             },
-            'prediction_distribution': {
-                'pred_0_count': prediction_counts[0],
-                'pred_1_count': prediction_counts[1],
-                'total': prediction_counts[0] + prediction_counts[1],
+            "prediction_distribution": {
+                "pred_0_count": prediction_counts[0],
+                "pred_1_count": prediction_counts[1],
+                "total": prediction_counts[0] + prediction_counts[1],
             },
-            'confidence_statistics': {
-                'mean': float(np.mean(confidences)),
-                'std': float(np.std(confidences)),
-                'min': float(np.min(confidences)),
-                'max': float(np.max(confidences)),
+            "confidence_statistics": {
+                "mean": float(np.mean(confidences)),
+                "std": float(np.std(confidences)),
+                "min": float(np.min(confidences)),
+                "max": float(np.max(confidences)),
             },
-            'embedding_statistics': {
-                'mean': [],
-                'std': [],
+            "embedding_statistics": {
+                "mean": [],
+                "std": [],
             },
         }
 
@@ -108,10 +112,10 @@ def compute_baseline_statistics(model, data_loader, device=None, feature_layer="
             all_embeddings_array = np.concatenate(all_embeddings, axis=0)
             embedding_mean = np.mean(all_embeddings_array, axis=0)
             embedding_std = np.std(all_embeddings_array, axis=0)
-            baseline_stats['embedding_statistics'] = {
-                'mean': embedding_mean.tolist(),
-                'std': embedding_std.tolist(),
-                'shape': int(all_embeddings_array.shape[1]),
+            baseline_stats["embedding_statistics"] = {
+                "mean": embedding_mean.tolist(),
+                "std": embedding_std.tolist(),
+                "shape": int(all_embeddings_array.shape[1]),
             }
 
         if verbose:

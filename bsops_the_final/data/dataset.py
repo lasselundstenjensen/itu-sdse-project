@@ -24,8 +24,8 @@ class GlassVialDataset(Dataset):
         label = self.labels[idx]
 
         with Image.open(image_path) as img:
-            if img.mode != 'RGB':
-                img = img.convert('RGB')
+            if img.mode != "RGB":
+                img = img.convert("RGB")
             image = img.copy()
 
         if self.transform:
@@ -33,9 +33,14 @@ class GlassVialDataset(Dataset):
 
         return image, label
 
-def split_dataset(image_dataset, train_ratio=0.70, val_ratio=0.15, test_ratio=0.15, random_seed=random_state):
+
+def split_dataset(
+    image_dataset, train_ratio=0.70, val_ratio=0.15, test_ratio=0.15, random_seed=random_state
+):
     """Stratified split so both classes keep the same balance in every set."""
-    print(f"\nSplitting dataset into train ({train_ratio}), val ({val_ratio}), test ({test_ratio})...")
+    print(
+        f"\nSplitting dataset into train ({train_ratio}), val ({val_ratio}), test ({test_ratio})..."
+    )
 
     np.random.seed(random_seed)
     torch.manual_seed(random_seed)
@@ -52,8 +57,8 @@ def split_dataset(image_dataset, train_ratio=0.70, val_ratio=0.15, test_ratio=0.
         train_size = int(total * train_ratio)
         val_size = int(total * val_ratio)
         train_data = data[:train_size]
-        val_data = data[train_size:train_size + val_size]
-        test_data = data[train_size + val_size:]
+        val_data = data[train_size : train_size + val_size]
+        test_data = data[train_size + val_size :]
         return train_data, val_data, test_data
 
     train_0, val_0, test_0 = split_class(class_0)
@@ -81,6 +86,7 @@ def split_dataset(image_dataset, train_ratio=0.70, val_ratio=0.15, test_ratio=0.
 
     return train_dataset, val_dataset, test_dataset
 
+
 def create_dataloaders(train_dataset, val_dataset, test_dataset, batch_size=batch_size):
     print(f"\nCreating DataLoaders with batch_size={batch_size}...")
 
@@ -95,9 +101,15 @@ def create_dataloaders(train_dataset, val_dataset, test_dataset, batch_size=batc
 
     # num_workers=0 keeps the DataLoader in-process (a class defined in a
     # notebook cannot be pickled to worker processes)
-    train_loader = DataLoader(train_data, batch_size=batch_size, shuffle=True, num_workers=0, pin_memory=True)
-    val_loader = DataLoader(val_data, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=True)
-    test_loader = DataLoader(test_data, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=True)
+    train_loader = DataLoader(
+        train_data, batch_size=batch_size, shuffle=True, num_workers=0, pin_memory=True
+    )
+    val_loader = DataLoader(
+        val_data, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=True
+    )
+    test_loader = DataLoader(
+        test_data, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=True
+    )
 
     print(f"  Train: {len(train_loader)} batches")
     print(f"  Val: {len(val_loader)} batches")

@@ -9,6 +9,8 @@
 ["","git-sha",["github.com/dagger/go-sdk","refs/tags/v1.6.0"],"9f90a588c86406a9f6c36fb164d86b15677882a4"]
 ["","git-sha",["github.com/dagger/python","refs/tags/v0.3.0"],"286435a4de892a6f1b49601aaf8a5c425b6420d5"]
 ["","git-sha",["github.com/dagger/sdk-helpers","refs/tags/v1.0.11"],"3be7456c40d9206b648ac44e418f30aa79bc6190"]
+["","oci-latest",["docker.io/library/alpine"],"20261128"]
+["","oci-sha",["docker.io/library/alpine:20261128"],"sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83"]
 ["","oci-sha",["docker.io/library/alpine:3.22"],"sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"]
 ["","oci-sha",["docker.io/library/golang:1.27-alpine"],"sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280"]
 ["","oci-sha",["docker.io/library/python:3.14-slim"],"sha256:22eafb370920ad8b429e0aec3fff433e0669968519f5d60469d83729c138b28b"]

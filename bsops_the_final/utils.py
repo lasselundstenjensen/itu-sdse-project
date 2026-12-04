@@ -8,10 +8,12 @@ def count_classes(labels):
     unique, counts = np.unique(labels, return_counts=True)
     return dict(zip(unique, counts))
 
+
 def print_section_header(title):
     print("\n" + "=" * 50)
     print(title)
     print("=" * 50)
+
 
 def calculate_image_statistics(data_loader):
     """Calculate mean and standard deviation per channel for a dataset."""
@@ -44,6 +46,7 @@ def calculate_image_statistics(data_loader):
         "std": overall_std,
         "total_samples": total_samples,
     }
+
 
 def save_class_names(class_names):
     Path(class_names_path).parent.mkdir(parents=True, exist_ok=True)

@@ -68,29 +68,30 @@ fi
 RENDERED_ARG="$RENDERED"
 command -v cygpath >/dev/null 2>&1 && RENDERED_ARG="$(cygpath -w "$RENDERED")"
 
-bash "$HERE/login.sh"   # via bash: the exec bit may not survive (e.g. checkouts on Windows)
+bash "$HERE/login.sh" >&2   # via bash: the exec bit may not survive (e.g. checkouts on Windows)
 
 az extension show --name containerapp >/dev/null 2>&1 \
-  || az extension add --name containerapp --upgrade --only-show-errors
+  || az extension add --name containerapp --upgrade --only-show-errors >&2
 
 if ! az containerapp env show --name "$ENV_NAME" --resource-group "$RG" >/dev/null 2>&1; then
-  echo ">>> Creating Container Apps environment $ENV_NAME (takes a few minutes, first time only)..."
+  echo ">>> Creating Container Apps environment $ENV_NAME (takes a few minutes, first time only)..." >&2
   # --logs-destination none: don't auto-create a Log Analytics workspace (costs credits, and
   # region policies on student subscriptions can reject it). Console logs still stream.
   # --environment-mode WorkloadProfiles: newer containerapp CLI versions default to "Express"
   # environments, which refuse anonymous pulls even of public images (BuildFailed: auth).
   az containerapp env create --name "$ENV_NAME" --resource-group "$RG" --location "$LOC" \
-    --environment-mode WorkloadProfiles --logs-destination none --output none
+    --environment-mode WorkloadProfiles --logs-destination none --output none >&2
 fi
 
 if az containerapp show --name "$APP" --resource-group "$RG" >/dev/null 2>&1; then
-  echo ">>> Updating $APP to ghcr.io/$OWNER/model-serve:$TAG..."
-  az containerapp update --name "$APP" --resource-group "$RG" --yaml "$RENDERED_ARG" --output none
+  echo ">>> Updating $APP to ghcr.io/$OWNER/model-serve:$TAG..." >&2
+  az containerapp update --name "$APP" --resource-group "$RG" --yaml "$RENDERED_ARG" --output none >&2
 else
-  echo ">>> Creating $APP with ghcr.io/$OWNER/model-serve:$TAG..."
-  az containerapp create --name "$APP" --resource-group "$RG" --yaml "$RENDERED_ARG" --output none
+  echo ">>> Creating $APP with ghcr.io/$OWNER/model-serve:$TAG..." >&2
+  az containerapp create --name "$APP" --resource-group "$RG" --yaml "$RENDERED_ARG" --output none >&2
 fi
 
 FQDN="$(az_tsv containerapp show --name "$APP" --resource-group "$RG" \
   --query properties.configuration.ingress.fqdn)"
-echo ">>> Deployed: https://$FQDN  (health: https://$FQDN/health)"
+printf '{"url":"https://%s","health_url":"https://%s/health","fqdn":"%s","app":"%s","resource_group":"%s","image":"ghcr.io/%s/model-serve:%s"}\n' \
+  "$FQDN" "$FQDN" "$FQDN" "$APP" "$RG" "$OWNER" "$TAG"

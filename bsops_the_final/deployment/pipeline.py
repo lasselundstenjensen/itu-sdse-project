@@ -19,7 +19,7 @@ from .selection import compare_with_production, get_best_run, get_production_mod
 
 
 def main():
-    warnings.filterwarnings('ignore')
+    warnings.filterwarnings("ignore")
 
     os.makedirs(artifact_dir, exist_ok=True)
     os.makedirs(mlflow_state_dir, exist_ok=True)

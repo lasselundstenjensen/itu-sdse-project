@@ -72,6 +72,34 @@ func (r *Pipeline) UnmarshalJSON(bs []byte) error {
 	return nil
 }
 
+func (r ReleaseResult) MarshalJSON() ([]byte, error) {
+	var concrete struct {
+		ImageRef       string
+		DeployedUrl    string
+		ModelDirectory *dagger.Directory
+	}
+	concrete.ImageRef = r.ImageRef
+	concrete.DeployedUrl = r.DeployedUrl
+	concrete.ModelDirectory = r.ModelDirectory
+	return json.Marshal(&concrete)
+}
+
+func (r *ReleaseResult) UnmarshalJSON(bs []byte) error {
+	var concrete struct {
+		ImageRef       string
+		DeployedUrl    string
+		ModelDirectory *dagger.Directory
+	}
+	err := json.Unmarshal(bs, &concrete)
+	if err != nil {
+		return err
+	}
+	r.ImageRef = concrete.ImageRef
+	r.DeployedUrl = concrete.DeployedUrl
+	r.ModelDirectory = concrete.ModelDirectory
+	return nil
+}
+
 func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, fnName string, inputArgs map[string][]byte) (_ any, err error) {
 	setMarshalContext(ctx)
 	_ = inputArgs
@@ -79,6 +107,9 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 		switch fnName {
 		case "Pipeline", "pipeline":
 			parentName = "Pipeline"
+			fnName = ""
+		case "ReleaseResult", "releaseResult":
+			parentName = "ReleaseResult"
 			fnName = ""
 		}
 	}
@@ -221,6 +252,83 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 				}
 			}
 			return (*Pipeline).Publish(&parent, ctx, exported, owner, tag, token, username)
+		case "Release":
+			var parent Pipeline
+			err = json.Unmarshal(parentJSON, &parent)
+			if err != nil {
+				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
+			}
+			var owner string
+			if inputArgs["owner"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["owner"]), &owner)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg owner", err))
+				}
+			}
+			var tag string
+			if inputArgs["tag"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["tag"]), &tag)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg tag", err))
+				}
+			}
+			var token *core.Secret
+			if inputArgs["token"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["token"]), &token)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg token", err))
+				}
+			}
+			var clientId *core.Secret
+			if inputArgs["clientId"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["clientId"]), &clientId)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg clientId", err))
+				}
+			}
+			var clientSecret *core.Secret
+			if inputArgs["clientSecret"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["clientSecret"]), &clientSecret)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg clientSecret", err))
+				}
+			}
+			var tenantId *core.Secret
+			if inputArgs["tenantId"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["tenantId"]), &tenantId)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg tenantId", err))
+				}
+			}
+			var subscriptionId *core.Secret
+			if inputArgs["subscriptionId"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["subscriptionId"]), &subscriptionId)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg subscriptionId", err))
+				}
+			}
+			var deploy bool
+			if inputArgs["deploy"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["deploy"]), &deploy)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg deploy", err))
+				}
+			}
+			var azureCliImage string
+			if inputArgs["azureCliImage"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["azureCliImage"]), &azureCliImage)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg azureCliImage", err))
+				}
+			}
+			var location string
+			if inputArgs["location"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["location"]), &location)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg location", err))
+				}
+			}
+			return (*Pipeline).Release(&parent, ctx, owner, tag, token, clientId, clientSecret, tenantId, subscriptionId, deploy, azureCliImage, location)
 		case "ServingImage":
 			var parent Pipeline
 			err = json.Unmarshal(parentJSON, &parent)
@@ -235,6 +343,27 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 				}
 			}
 			return (*Pipeline).ServingImage(&parent, exported), nil
+		case "SmokeTest":
+			var parent Pipeline
+			err = json.Unmarshal(parentJSON, &parent)
+			if err != nil {
+				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
+			}
+			var url string
+			if inputArgs["url"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["url"]), &url)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg url", err))
+				}
+			}
+			var expectedTag string
+			if inputArgs["expectedTag"] != nil {
+				err = json.Unmarshal([]byte(inputArgs["expectedTag"]), &expectedTag)
+				if err != nil {
+					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg expectedTag", err))
+				}
+			}
+			return (*Pipeline).SmokeTest(&parent, ctx, url, expectedTag)
 		case "Train":
 			var parent Pipeline
 			err = json.Unmarshal(parentJSON, &parent)
@@ -263,6 +392,16 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 				}
 			}
 			return New(ws, baseImageAddress), nil
+		default:
+			return nil, fmt.Errorf("unknown function %s", fnName)
+		}
+	case "ReleaseResult":
+		if fnName == "New" {
+			fnName = ""
+		}
+		switch fnName {
+		case "":
+			return &ReleaseResult{}, nil
 		default:
 			return nil, fmt.Errorf("unknown function %s", fnName)
 		}
