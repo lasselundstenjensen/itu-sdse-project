@@ -13,11 +13,13 @@ import json
 from pathlib import Path
 import shutil
 import tempfile
+import cloudpickle
 
 import mlflow
 
 from ..cfg import artifact_path, experiment_name, export_dir, model_name
 from ..tracking import client
+import bsops_the_final
 
 
 def resolve_model_uri():
@@ -70,6 +72,12 @@ def export_model(version):
         if Path(export_dir).exists():
             shutil.rmtree(export_dir)
         shutil.move(str(download_dir), export_dir)
+
+    with open(Path(export_dir) / "python_model.pkl", "rb") as f:
+        model = cloudpickle.load(f)
+    cloudpickle.register_pickle_by_value(bsops_the_final)
+    with open(Path(export_dir) / "model.pkl", "wb") as f:
+        cloudpickle.dump(model, f)
     print(f"  Exported to: {Path(export_dir).resolve()}")
 
     # Bake the version info into the export for the /version endpoint
