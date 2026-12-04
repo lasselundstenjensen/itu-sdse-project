@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+
+jobs:
+  # 1. Run the unit tests inside Dagger (unchanged)
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run tests with Dagger
+        uses: dagger/dagger-for-github@v8.4.1
+        with:
+          version: "0.19.11"
+          verb: call
+          args: test
+
+  # 2. Train the model inside Dagger and store it as a GitHub artifact.
+  #    Only on main (or by hand), because training is slow.
+  train:
+    needs: test # only train if the tests passed
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Train model with Dagger
+        uses: dagger/dagger-for-github@v8.4.1
+        with:
+          version: "0.19.11"
+          verb: call
+          # Train() returns the models folder (model/ and model.pkl)
+          args: train export --path=./models
+
+      - name: Upload model artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: model
+          path: models/model.pkl
+
+      - name: Run model inference test (validator)
+        uses: lasselundstenjensen/itu-sdse-project-model-validator@main
+        with:
+          artifact_name: model

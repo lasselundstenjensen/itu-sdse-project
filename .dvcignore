@@ -1,3 +1,9 @@
-# Add patterns of files dvc should ignore, which could improve
-# the performance. Learn more at
-# https://dvc.org/doc/user-guide/dvcignore
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+models/
+*.pkl
+*.joblib
+.env
+.DS_Store
