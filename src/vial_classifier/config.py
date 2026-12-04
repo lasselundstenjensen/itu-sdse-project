@@ -10,11 +10,11 @@ PACKAGE_DIR = Path(__file__).resolve().parent
  
 # --- Training ---------------------------------------------------------------
 # VIAL_NUM_EPOCHS lets CI run a short smoke training without code changes.
-NUM_EPOCHS = int(os.environ.get("VIAL_NUM_EPOCHS", "5"))
+NUM_EPOCHS = int(os.environ.get("VIAL_NUM_EPOCHS", "20"))
 BATCH_SIZE = 32
-LEARNING_RATE = 0.0003
+LEARNING_RATE = 0.001
 THRESHOLD = 0.5
-EARLY_STOP_PATIENCE = 2
+EARLY_STOP_PATIENCE = 10
 SCHEDULER_PATIENCE = 3
 RANDOM_STATE = 42
  
