@@ -274,15 +274,29 @@ def export_model(export_dir=config.EXPORT_DIR):
     return version_info
 
 
+def export_pkl(model_dir=config.EXPORT_DIR, out_path="models/model.pkl"):
+    """Save the served model as one self-contained model.pkl (for the validator)."""
+    import cloudpickle
+    import mlflow.pyfunc
+    import vial_classifier
+
+    wrapper = mlflow.pyfunc.load_model(str(model_dir)).unwrap_python_model()
+    cloudpickle.register_pickle_by_value(vial_classifier)  # include our code in the file
+    with open(out_path, "wb") as f:
+        cloudpickle.dump(wrapper, f)
+    print(f"Saved self-contained model to {out_path}")
+    
 def main():
     parser = argparse.ArgumentParser(description="Model registry operations.")
-    parser.add_argument("command", choices=["promote", "export"])
+    parser.add_argument("command", choices=["promote", "export", "export-pkl"])
     args = parser.parse_args()
 
     if args.command == "promote":
         promote_best_model()
-    else:
+    elif args.command == "export":
         export_model()
+    else:
+        export_pkl()
 
 
 if __name__ == "__main__":
