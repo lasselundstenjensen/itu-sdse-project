@@ -41,7 +41,7 @@ func (m *VialPipeline) Train(
 	// +ignore=[".git", "data/images/raw", "data/images/metadata.csv", "data/test/metadata.csv", "data/test/*.jpg", "artifacts", "models", "mlflow-state", "**/__pycache__", ".venv*"]
 	source *dagger.Directory,
 	// Number of training epochs
-	// +default=5
+	// +default=20
 	epochs int,
 ) *dagger.Directory {
 	return m.base(source).
@@ -51,5 +51,6 @@ func (m *VialPipeline) Train(
 		WithExec([]string{"python", "-m", "vial_classifier.train"}).
 		WithExec([]string{"python", "-m", "vial_classifier.registry", "promote"}).
 		WithExec([]string{"python", "-m", "vial_classifier.registry", "export"}).
-		Directory("/src/models/model")
+		WithExec([]string{"python", "-m", "vial_classifier.registry", "export-pkl"}).
+		Directory("/src/models")
 }
