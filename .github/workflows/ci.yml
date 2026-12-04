@@ -32,9 +32,8 @@ jobs:
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
         with:
           version: "v1.0.0-beta.25"
-          verb: shell
-          args: >-
-            -c 'release
+          shell: >-
+            release
             --owner=${{ github.repository_owner }}
             --tag=${{ github.sha }}
             --token=env://GITHUB_TOKEN
@@ -42,10 +41,11 @@ jobs:
             --client-secret=env://AZURE_CLIENT_SECRET
             --tenant-id=env://AZURE_TENANT_ID
             --subscription-id=env://AZURE_SUBSCRIPTION_ID
+            --location=${{ secrets.AZ_LOC }}
             --deploy=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
             | model-directory
             | directory models/model
-            | export models/model'
+            | export models/model
           
       - name: Upload model artifact
         uses: actions/upload-artifact@v4
@@ -53,6 +53,6 @@ jobs:
           name: model
           path: models/model
           if-no-files-found: error
-      # validator not updated so it is not used for now
-      # - name: Run Model Inference Test Action
-      #   uses: lasselundstenjensen/itu-sdse-project-model-validator@main
+
+      - name: Run Model Inference Test Action
+        uses: lasselundstenjensen/itu-sdse-project-model-validator@main
