@@ -37,12 +37,21 @@ jobs:
         with:
           name: model
           path: models/pickle_model/model.pkl
-      
+
+  validateModel:
+    needs: pipeline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Run Model Inference Test Action
         uses: lasselundstenjensen/itu-sdse-project-model-validator@main
-  
+
   deploy:
-    needs: pipeline
+    needs: [pipeline, validateModel]
     if: github.event_name == 'push' # && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
