@@ -14,6 +14,8 @@ from classifier_deployment.model_registry import (get_production_model, get_prod
 
 from classifier_deployment.model_promotion import (wait_for_deployment, find_or_register_model, stage_model,promote_model)
 
+from classifier_deployment.model_export import (resolve_model_uri,export_model,create_version_info)
+
 def deploy_pipeline():
 
     exp = Experiment_Config()
@@ -84,10 +86,26 @@ def deploy_pipeline():
             version,
         )
 
+    model_uri, description = resolve_model_uri(
+    exp.model_name,
+    exp.experiment_name,
+    exp.artifact_path,
+)
+
+    export_model(
+        model_uri,
+        paths.export_dir,
+    )
+
+    version_info = create_version_info(
+        exp.model_name,
+        paths.export_dir,
+    )
+
     return {
-    "best_run_id": best_run["run_id"],
-    "production_run_id": prod_run_id,
-    "comparison": comparison,
-}
+        "promotion": comparison,
+        "export_description": description,
+        "version_info": version_info,
+    }
 
 print(deploy_pipeline())
