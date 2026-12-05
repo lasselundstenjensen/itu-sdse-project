@@ -16,6 +16,8 @@ from classifier_deployment.model_promotion import (wait_for_deployment, find_or_
 
 from classifier_deployment.model_export import (resolve_model_uri,export_model,create_version_info)
 
+from classifier_deployment.drift import (run_drift_detection,load_inference_logs,load_baseline_stats)
+
 def deploy_pipeline():
 
     exp = Experiment_Config()
@@ -61,15 +63,6 @@ def deploy_pipeline():
 
         run_id = comparison["winner_run_id"]
 
-        from mlflow.tracking import MlflowClient
-
-        artifacts = client.list_artifacts(
-            comparison["winner_run_id"]
-        )
-
-        for artifact in artifacts:
-            print(artifact.path)
-
         version = find_or_register_model(
             exp.model_name,
             run_id,
@@ -102,10 +95,14 @@ def deploy_pipeline():
         paths.export_dir,
     )
 
+    results = run_drift_detection(paths.inference_log_path, paths.drift_baseline_stats_path, exp.drift_default_days,exp.drift_ks_pvalue_threshold,)
+
     return {
-        "promotion": comparison,
-        "export_description": description,
-        "version_info": version_info,
-    }
+    "best_run_id": best_run["run_id"],
+    "production_run_id": prod_run_id,
+    "comparison": comparison,
+    "version_info": version_info,
+    "drift": results,
+}
 
 print(deploy_pipeline())
