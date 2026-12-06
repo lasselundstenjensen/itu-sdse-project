@@ -1,4 +1,4 @@
-// Package serving builds the serving image: docker/Dockerfile.model-serve with the
+// Package serving builds the serving image: vial_classifier/serving/Dockerfile with the
 // exported model and its drift baseline added at the paths the serving app reads.
 package serving
 

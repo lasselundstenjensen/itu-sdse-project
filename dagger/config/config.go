@@ -10,8 +10,8 @@ const (
 
 	// Working directory of the project inside the containers
 	Workdir         = "/app"
-	TrainDockerfile = "docker/Dockerfile.train"
-	ServeDockerfile = "docker/Dockerfile.model-serve"
+	TrainDockerfile = "vial_classifier/modeling/Dockerfile"
+	ServeDockerfile = "vial_classifier/serving/Dockerfile"
 	// Port the serving app listens on
 	ServingPort = 5001
 	// Held-out test images (with metadata.csv), relative to the repository root

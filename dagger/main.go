@@ -14,8 +14,7 @@
 //	pipeline   the whole chain (run)
 //	config     settings the packages share
 //
-// The training and serving images are built from Dockerfiles in docker/ (owned by the
-// training and serving parts of the team).
+// The training and serving images are built from Dockerfiles (in vial_classifier/modeling and vial_classifier/serving)
 package main
 
 import (
@@ -86,7 +85,7 @@ func (m *VialPipeline) Check(ctx context.Context) (string, error) {
 // Training
 // ---------------------------------------------------------------------------------
 
-// The training image, built from docker/Dockerfile.train
+// The training image
 func (m *VialPipeline) TrainImage() *dagger.Container {
 	return training.Image(m.Source)
 }
@@ -133,8 +132,7 @@ func (m *VialPipeline) Compare(
 // Serving and smoke tests
 // ---------------------------------------------------------------------------------
 
-// The serving image: built from docker/Dockerfile.model-serve, with the exported model
-// and its drift baseline added at the paths the serving app reads
+// The serving image with the exported model and its drift baseline added at the paths the serving app reads
 func (m *VialPipeline) ServeImage(
 	// Exported MLflow pyfunc model (models/model)
 	model *dagger.Directory,
