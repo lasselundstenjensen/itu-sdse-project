@@ -22,6 +22,7 @@ class Deployment_Paths:
     root: Path = PROJECT_ROOT
     artifact_dir: Path = PROJECT_ROOT / "artifacts"
     mlflow_state_dir: Path = PROJECT_ROOT / "mlflow-state"
+    export_dir: Path = (PROJECT_ROOT / "models/model")
 
     @property
     def drift_baseline_stats_path(self)-> Path:

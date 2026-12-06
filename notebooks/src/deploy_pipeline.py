@@ -1,5 +1,6 @@
 from mlflow import mlflow
 from mlflow.tracking import MlflowClient
+import json
 
 from classifier_deployment.config02 import (
     Experiment_Config,
@@ -106,3 +107,10 @@ def deploy_pipeline():
 }
 
 print(deploy_pipeline())
+print(
+    json.dumps(
+        deploy_pipeline(),
+        indent=2,
+        default=str,
+    )
+)

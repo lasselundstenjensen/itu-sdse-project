@@ -1,1 +1,25 @@
+# Virtual environment
 .venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# MLflow
+mlflow.db
+mlflow-state/
+
+# Exported models
+models/
+
+# Generated artifacts
+artifacts/
+
+# Operating system files
+.DS_Store
+
+data/images/raw/
+data/test/*.jpg
