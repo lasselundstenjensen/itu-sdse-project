@@ -1,4 +1,5 @@
 import argparse
+import torch
 
 from vial_classifier.config import (
     ImageConfig,
@@ -14,6 +15,9 @@ from vial_classifier.data.dataset import (
 from vial_classifier.paths import ensure_directories
 from vial_classifier.training.mlflow_tracking import setup_mlflow_tracking
 from vial_classifier.training.pipeline import run_training
+from vial_classifier.training.status_report import print_training_summary
+from vial_classifier.training.model_registration import register_model_version
+
 
 
 def parse_args() -> argparse.Namespace:
@@ -34,11 +38,12 @@ def main() -> None:
 
     training_config = TrainingConfig(
         batch_size=args.batch_size,
-        random_state=args.random_state,
+        random_state=args.random_seed,
     )
     image_config = ImageConfig()
     mlflow_config = MLflowConfig()
 
+    #configuring where mlflow should store a run's information
     setup_mlflow_tracking(mlflow_config)
 
     image_dataset = load_image_dataset(paths)
@@ -63,12 +68,33 @@ def main() -> None:
         f"{len(val_loader)} validation batches, "
         f"{len(test_loader)} test batches."
     )
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print("Device:", device) 
 
-    run_training(
-        training_config=training_config,
-        image_config=image_config,
-        paths=paths,
-    )
+    training_result=run_training(
+    train_loader=train_loader,
+    val_loader=val_loader,
+    test_loader=test_loader,
+    training_config=training_config,
+    image_config=image_config,
+    paths=paths,
+    device=device,
+)
+    registration = register_model_version(
+    run_id=training_result["training_run_id"],
+    model_name=mlflow_config.model_name,
+)
+
+    print_training_summary(
+    train_loader=train_loader,
+    val_loader=val_loader,
+    test_loader=test_loader,
+    optimal_threshold=training_result["optimal_threshold"],
+    test_results=training_result["test_results"],
+    model_name=registration["name"],
+    model_version=registration["version"],
+)
+
 
 
 if __name__ == "__main__":

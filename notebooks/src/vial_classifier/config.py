@@ -4,6 +4,7 @@ from pathlib import Path
 S3_ENDPOINT = "https://itudsip.hel1.your-objectstorage.com"
 S3_BUCKET = "data"
 
+PROJECT_ROOT=Path(__file__).resolve().parents[3]
 
 @dataclass(frozen=True)
 class TrainingConfig:

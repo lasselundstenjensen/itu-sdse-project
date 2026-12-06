@@ -1,4 +1,3 @@
-# src/vial_classifier/data/object_store.py
 
 import csv
 from concurrent.futures import ThreadPoolExecutor, as_completed

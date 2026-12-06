@@ -1,4 +1,3 @@
-from pathlib import Path
 import mlflow
 from vial_classifier.config import MLflowConfig
 
