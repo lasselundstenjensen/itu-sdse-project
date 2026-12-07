@@ -132,10 +132,10 @@ jobs:
   # 4. deployment tests 
   # checks that endpoints in the azure app work as expected
   deployment_tests:
-    needs: deployment
+    needs: deploy
     runs-on: ubuntu-latest
     steps:
-    
+
       - name: Checkout code
         uses: actions/checkout@v7.0.1
 
