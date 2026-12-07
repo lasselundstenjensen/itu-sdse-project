@@ -1,4 +1,3 @@
-// Example test
 package main
 
 import "testing"
@@ -43,7 +42,7 @@ func TestShouldPublish(t *testing.T) {
 	}{
 		{"Push to main", "push", "refs/heads/main", true},
 		{"Push to other branch than main", "push", "refs/heads/randombranch", false},
-		{"Pull request on main", "pull_request", "refs/heads/main", false},
+		{"Pull request on main", "pull_request", "refs/pull/<n>/merge", false},
 		{"Local execution", "", "", false}, //go run pipeline.go locally should not publish
 	}
 
