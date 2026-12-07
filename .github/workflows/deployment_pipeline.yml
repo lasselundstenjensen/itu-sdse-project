@@ -2,25 +2,53 @@ permissions:
   contents: read
   packages: write
 
-name: CI
+name: deployment-pipeline
 
+# workflow exclusively runs if:
+# - the event is a push
+# - the push is on the main branch
 on:
   push:
     branches: [main]
-  
-  pull_request:
 
+# chain jobs :: pipeline tests -> pipeline -> deployment -> deployment tests
 jobs:
-  pipeline:
+
+  # 1. pipeline tests 
+  # quick initial checks, crash fast instead of waiting for the pipeline to run
+  pipeline_tests:
     runs-on: ubuntu-latest
     steps:
+
       - name: Checkout code
         uses: actions/checkout@v7.0.1
 
       - name: Set up Go
         uses: actions/setup-go@v7.0.0
         with:
-          go-version: 1.26.1
+          go-version-file: go.mod
+          cache: false
+
+      # in case of future addition of test files:
+      # "." only runs test files in the root directory, 
+      # "./..." runs every test file in the repo
+      - name: Run Go pipeline tests
+        run: go test -tags unit ./...  
+
+  # 2. pipeline
+  # load data, train and select model, store resulting image on ghcr.io
+  pipeline:
+    needs: pipeline_tests
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
           cache: false
 
       - name: Run Dagger pipeline
@@ -38,6 +66,9 @@ jobs:
           name: model
           path: models/pickle_model/model.pkl
 
+  # extra step: model validation
+  # simply uncomment the below code to re-integrate it 
+
   # validateModel:
   #   needs: pipeline
   #   runs-on: ubuntu-latest
@@ -49,13 +80,15 @@ jobs:
 
   #     - name: Run Model Inference Test Action
   #       uses: lasselundstenjensen/itu-sdse-project-model-validator@main
-
+ 
+  # 3. deployment
+  # deploys the ghcr.io image to the azure webapp
   deploy:
-    # if validateModel is re-integrated, change "needs" to the commented list
-    needs: pipeline # [pipeline, validateModel]
-    if: github.event_name == 'push' # && github.ref == 'refs/heads/main'
+    # if validateModel is re-integrated, change "needs" to "validateModel"
+    needs: pipeline  # validateModel
     runs-on: ubuntu-latest
     steps:
+
       - uses: actions/checkout@v7.0.1
 
       - uses: azure/login@v2
@@ -95,3 +128,27 @@ jobs:
               --resource-group $RG \
               --yaml /tmp/app.rendered.yml  
           fi
+
+  # 4. deployment tests 
+  # checks that endpoints in the azure app work as expected
+  deployment_tests:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # in case of future addition of test files:
+      # "." only runs test files in the root directory, 
+      # "./..." runs every test file in the repo
+      - name: Run Go deployment tests
+        env:
+          MODEL_URL: https://mlops-itu-noflops.graydesert-0cd3d5a6.germanywestcentral.azurecontainerapps.io/
+        run: go test -tags deployment ./...
