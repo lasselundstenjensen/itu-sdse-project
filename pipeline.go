@@ -48,10 +48,20 @@ func Pipeline(ctx context.Context) error {
 	// Stage 4: Deploy
 	deploy := deployStage(selection)
 
-	if os.Getenv("GITHUB_EVENT_NAME") == "push" {
+	if shouldPublish(
+		os.Getenv("GITHUB_EVENT_NAME"),
+		os.Getenv("GITHUB_REF"), //should be main
+	) {
 		secret := client.SetSecret("ghcr-token", os.Getenv("GITHUB_TOKEN"))
-		owner := strings.ToLower(os.Getenv("GITHUB_REPOSITORY_OWNER"))
-		ref := fmt.Sprintf("ghcr.io/%s/model-serve:%s", owner, os.Getenv("GITHUB_SHA"))
+		//owner := strings.ToLower(os.Getenv("GITHUB_REPOSITORY_OWNER"))
+		//ref := fmt.Sprintf("ghcr.io/%s/model-serve:%s", owner, os.Getenv("GITHUB_SHA"))
+		ref, err := imageReference(
+			os.Getenv("GITHUB_REPOSITORY_OWNER"),
+			os.Getenv("GITHUB_SHA"),
+		)
+		if err != nil {
+			return err
+		}
 
 		addr, err := deploy.
 			WithRegistryAuth("ghcr.io", os.Getenv("GITHUB_ACTOR"), secret).
@@ -116,4 +126,21 @@ func deployStage(selection *dagger.Container) *dagger.Container {
 	return selection.
 		WithExposedPort(5001).
 		WithEntrypoint([]string{"uv", "run", "--no-sync", "python", "-m", "source_code.modeling.deploy"})
+}
+
+// functions created to be able to do testing:
+
+func imageReference(owner, sha string) (string, error) {
+	if owner =="" || sha==""{
+		return "", fmt.Errorf("Owner and sha must be set (owner=%q, sha=%q)", owner, sha)
+	}
+		 
+	return fmt.Sprintf(
+		"ghcr.io/%s/model-serve:%s",
+		strings.ToLower(owner),
+		sha), nil
+}
+
+func shouldPublish(event, ref string) bool {
+	return event == "push" && ref == "refs/heads/main"
 }
