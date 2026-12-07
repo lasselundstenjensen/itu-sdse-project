@@ -2,7 +2,7 @@ permissions:
   contents: read
   packages: write
 
-name: pullrequest_checks
+name: pr-checks
 
 # workflow exclusively runs if:
 # - the event is a pull request
