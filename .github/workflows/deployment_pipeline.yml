@@ -81,6 +81,7 @@ jobs:
   #     - name: Run Model Inference Test Action
   #       uses: lasselundstenjensen/itu-sdse-project-model-validator@main
  
+
   # 3. deployment
   # deploys the ghcr.io image to the azure webapp
   deploy:
@@ -144,6 +145,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+
+      # if the tests are run immediately, they rely on the old image:
+      # leave time for Azure to boot up the new image before testing
+      - name: Wait for Azure to switch to new image
+        run: sleep 300
 
       # in case of future addition of test files:
       # "." only runs test files in the root directory, 
