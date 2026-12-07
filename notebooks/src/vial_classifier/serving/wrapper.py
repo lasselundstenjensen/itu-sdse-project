@@ -143,7 +143,7 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
         # A single path, base64 string, or bytes object is a one-item batch.
         return [model_input]
 
-    def predict(self, context: Any, model_input: Any) -> dict[str, Any]:
+    def predict(self, context:Any, model_input:list[str]) -> dict[str, Any]:
         """Return predictions and confidences for one or more images."""
         if self.model is None:
             self.load_context(context)

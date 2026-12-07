@@ -16,13 +16,16 @@ from sklearn.metrics import (
 )
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-def evaluate_cnn_model(model, test_loader, device=device, training_config=TrainingConfig):
+def evaluate_cnn_model(model, test_loader, device=device, training_config=TrainingConfig,threshold=None,):
     """Evaluate the model on the test set: accuracy, F1, precision, recall, ROC-AUC."""
     print(f"\n{'='*60}")
     print("EVALUATING CNN MODEL")
     print(f"{'='*60}")
     print(f"Test batches: {len(test_loader)}")
     print(f"Threshold: {training_config.threshold}")
+
+    if threshold is None:
+        threshold = training_config.threshold
 
     model.eval()
 

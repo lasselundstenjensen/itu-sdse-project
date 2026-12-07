@@ -80,14 +80,14 @@ def split_dataset(
     train_ratio: float = 0.70,
     val_ratio: float = 0.15,
     test_ratio: float = 0.15,
-    random_seed: int = 42,
+    random_state: int = 42,
 ) -> tuple[list[ImageRecord], list[ImageRecord], list[ImageRecord]]:
     """Split a two-class dataset while preserving each class's proportions."""
     ratios = (train_ratio, val_ratio, test_ratio)
     if any(ratio < 0 for ratio in ratios) or not np.isclose(sum(ratios), 1.0):
         raise ValueError("Train, validation, and test ratios must be non-negative and sum to 1.")
 
-    rng = np.random.default_rng(random_seed)
+    rng = np.random.default_rng(random_state)
     records_by_class: dict[int, list[ImageRecord]] = {0: [], 1: []}
 
     for record in image_dataset:

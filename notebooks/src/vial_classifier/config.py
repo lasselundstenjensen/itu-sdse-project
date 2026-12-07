@@ -55,7 +55,7 @@ class MLflowConfig:
 
     @property
     def tracking_uri(self) -> str:
-        return f"sqlite:///{self.state_dir / 'mlflow.db'}"
+        return f"sqlite:///{self.state_dir / 'mlflow-clean.db'}"
 
     @property
     def artifact_location(self) -> str:

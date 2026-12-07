@@ -18,12 +18,11 @@ from vial_classifier.training.pipeline import run_training
 from vial_classifier.training.status_report import print_training_summary
 from vial_classifier.training.model_registration import register_model_version
 
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train the vial classifier.")
+    parser.add_argument("--num_epochs", type=int, default=10)    
     parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--random-seed", type=int, default=42)
+    parser.add_argument("--random-state", type=int, default=42)
     parser.add_argument("--train-ratio", type=float, default=0.70)
     parser.add_argument("--val-ratio", type=float, default=0.15)
     parser.add_argument("--test-ratio", type=float, default=0.15)
@@ -38,7 +37,8 @@ def main() -> None:
 
     training_config = TrainingConfig(
         batch_size=args.batch_size,
-        random_state=args.random_seed,
+        random_state=args.random_state,
+        num_epochs=args.num_epochs,
     )
     image_config = ImageConfig()
     mlflow_config = MLflowConfig()

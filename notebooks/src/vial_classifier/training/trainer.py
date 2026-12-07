@@ -6,13 +6,13 @@ import torch.optim as optim
 from sklearn.metrics import (
     f1_score,
 )
-from model.cnn import SimpleCNN
+from vial_classifier.model.cnn import SimpleCNN
 from vial_classifier.config import TrainingConfig
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 
-def train_cnn_model(train_loader, val_loader, training_config=TrainingConfig, device=device):
+def train_cnn_model(train_loader, val_loader, training_config:TrainingConfig, device=device):
     """Train the SimpleCNN model on glass vial images."""
     print(f"\n{'='*60}")
     print("TRAINING CNN MODEL")
@@ -23,15 +23,15 @@ def train_cnn_model(train_loader, val_loader, training_config=TrainingConfig, de
     print(f"Train batches: {len(train_loader)}")
     print(f"Val batches: {len(val_loader)}")
 
-    torch.manual_seed(training_config.random_seed)
-    np.random.seed(training_config.random_seed)
+    torch.manual_seed(training_config.random_state)
+    np.random.seed(training_config.random_state)
 
     model = SimpleCNN().to(device)
 
     # Weighted BCE-with-logits loss for binary classification. The dataset is
     # imbalanced, so the positive (defective) class is down-weighted by the
     # negative/positive count ratio to rebalance the loss.
-    train_labels = train_loader.dataset.labels
+    train_labels = [label for _, label in train_loader.dataset.records]
     num_positive = int(sum(train_labels))
     num_negative = len(train_labels) - num_positive
     print(f"Training class counts: clean(0)={num_negative}, defective(1)={num_positive}")

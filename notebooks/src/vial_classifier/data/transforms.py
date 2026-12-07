@@ -14,8 +14,8 @@ def build_inference_transform(
             transforms.Resize(image_config.image_size),
             transforms.ToTensor(),
             transforms.Normalize(
-                mean=image_config.mean,
-                std=image_config.std,
+                mean=image_config.transform_mean,
+                std=image_config.transform_std,
             ),
         ]
     )
@@ -37,8 +37,8 @@ def define_transforms(
             ),
             transforms.ToTensor(),
             transforms.Normalize(
-                mean=image_config.mean,
-                std=image_config.std,
+                mean=image_config.transform_mean,
+                std=image_config.transform_std,
             ),
         ]
     )

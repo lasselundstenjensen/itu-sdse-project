@@ -20,7 +20,7 @@ def save_and_log_model_artifacts(
     paths: ProjectPaths,
 ):
     """Save the CNN checkpoint and results, then log the PyFunc model"""
-    artifacts_dir = paths.artifacts_dir
+    artifacts_dir = paths.artifact_dir
     artifacts_dir.mkdir(parents=True, exist_ok=True)
 
     checkpoint_path = artifacts_dir / "vial_classifier.pt"
@@ -76,7 +76,6 @@ def run_training(
     test_loader,
     training_config,
     image_config,
-    mlflow_config,
     paths: ProjectPaths,
     device,
 ):
@@ -84,7 +83,7 @@ def run_training(
     np.random.seed(training_config.random_state)
 
     # Count model parameters for MLflow logging.
-    model_for_counting = SimpleCNN(num_classes=image_config.num_classes)
+    model_for_counting = SimpleCNN()
     total_parameters = sum(
         parameter.numel() for parameter in model_for_counting.parameters()
     )
@@ -100,7 +99,7 @@ def run_training(
         mlflow.log_params({
             "model_architecture": "SimpleCNN",
             "batch_size": training_config.batch_size,
-            "epochs": training_config.epochs,
+            "epochs": training_config.num_epochs,
             "learning_rate": training_config.learning_rate,
             "initial_threshold": training_config.threshold,
             "num_classes": image_config.num_classes,
@@ -127,6 +126,7 @@ def run_training(
             model,
             test_loader,
             device=device,
+            training_config=training_config,
             threshold=optimal_threshold,
         )
 
@@ -148,7 +148,7 @@ def run_training(
         )
 
         drift_baseline_stats_path = (
-            paths.artifacts_dir / "drift_baseline_stats.json"
+            paths.artifact_dir / "drift_baseline_stats.json"
         )
         drift_baseline_stats_path.parent.mkdir(parents=True, exist_ok=True)
 
