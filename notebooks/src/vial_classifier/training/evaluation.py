@@ -22,10 +22,10 @@ def evaluate_cnn_model(model, test_loader, device=device, training_config=Traini
     print("EVALUATING CNN MODEL")
     print(f"{'='*60}")
     print(f"Test batches: {len(test_loader)}")
-    print(f"Threshold: {training_config.threshold}")
 
     if threshold is None:
         threshold = training_config.threshold
+    print(f"Threshold: {threshold}")
 
     model.eval()
 
@@ -42,7 +42,7 @@ def evaluate_cnn_model(model, test_loader, device=device, training_config=Traini
             probs = torch.sigmoid(logits)
 
             probs = probs.cpu().numpy()
-            preds = (probs >= training_config.threshold).astype(float).reshape(-1)
+            preds = (probs >= threshold).astype(float).reshape(-1)
 
             all_probs.extend(probs)
             all_preds.extend(preds)
