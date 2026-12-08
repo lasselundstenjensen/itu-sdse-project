@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+
+# Local run outputs and data
+artifacts/
+mlflow-state/
+/data/images/raw/
+/data/test/*.jpg
