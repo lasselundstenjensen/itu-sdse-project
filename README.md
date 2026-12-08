@@ -85,7 +85,12 @@ On Linux (CI, Dagger, Docker) torch is installed from the CPU-only PyTorch index
 
 ## Pipeline
 
-TODO: Dagger functions, GitHub workflows, model artifact and validation.
+GitHub Actions runs Dagger checks (Ruff, Pyright, Python tests and Go tests) on every
+pull request and merge to `main`. The expensive training/comparison/deployment pipeline
+runs only after a merged PR is labelled `train` or `hotfix`, or when manually started
+from the Actions tab. Add the `train` label to a PR that changes model, data, training,
+or deployment behaviour; use `hotfix` when a serving-code fix must be deployed even if
+the model score does not improve.
 
 ## Deployment and monitoring
 
