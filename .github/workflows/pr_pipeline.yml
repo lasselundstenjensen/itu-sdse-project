@@ -11,7 +11,7 @@ on:
   pull_request:
     branches: [main]
 
-# chain jobs :: pipeline tests -> pipeline
+# chain jobs :: pipeline tests -> pipeline -> model validator
 jobs:
 
   # 1. pipeline tests 
@@ -64,17 +64,17 @@ jobs:
           name: model
           path: models/pickle_model/model.pkl
 
-  # extra step: model validation
-  # simply uncomment the below code to re-integrate it 
+  # 3. model validation
+  # tests the uploaded model against a target model on
+  # a few test images to check if predictions match
+  validateModel:
+    needs: pipeline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
-  # validateModel:
-  #   needs: pipeline
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - name: Checkout code
-  #       uses: actions/checkout@v7.0.1
-  #       with:
-  #         persist-credentials: false
-
-  #     - name: Run Model Inference Test Action
-  #       uses: lasselundstenjensen/itu-sdse-project-model-validator@main
+      - name: Run Model Inference Test Action
+        uses: lasselundstenjensen/itu-sdse-project-model-validator@main
