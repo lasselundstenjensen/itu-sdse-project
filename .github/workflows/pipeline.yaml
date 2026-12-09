@@ -92,10 +92,9 @@ jobs:
         run: |
           mkdir -p mlflow-state
           if [ "${{ inputs.reset_registry }}" = "true" ]; then exit 0; fi
-          run_id=$(gh run list --workflow pipeline.yaml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          if [ -n "$run_id" ]; then
-            gh run download "$run_id" --name mlflow-state --dir mlflow-state
-          fi
+          for run_id in $(gh run list --workflow pipeline.yaml --branch main --status success --limit 20 --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$run_id" --name mlflow-state --dir mlflow-state; then break; fi
+          done
 
       - name: Check whether the merged pull request has the hotfix label
         id: hotfix
