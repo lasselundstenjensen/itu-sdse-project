@@ -10,8 +10,11 @@ from pathlib import Path
 import mlflow
 import typer
 from mlflow.tracking import MlflowClient
+import cloudpickle
+import mlflow.pyfunc
 
-from vial_classifier.config import EXPERIMENT_NAME, EXPORT_DIR, MODEL_ARTIFACT_PATH, MODEL_NAME
+import vial_classifier
+from vial_classifier.config import EXPERIMENT_NAME, EXPORT_DIR, MODEL_ARTIFACT_PATH, MODEL_NAME, MODEL_PICKLE_PATH
 from vial_classifier.modeling.train import setup_mlflow_tracking
 
 app = typer.Typer()
@@ -222,7 +225,18 @@ def export_drift_baseline(client, version, export_dir=EXPORT_DIR, model_name=MOD
         dst_path=str(Path(export_dir) / "drift_detection"),
     )
     print(f"  Drift baseline exported to: {path}")
+    
+def export_model_pickle(export_dir=EXPORT_DIR, pickle_path=MODEL_PICKLE_PATH):
+    """Save the exported model as one self-contained model.pkl for the course validator.
 
+    The validator only receives this file, not our repository, so our own package is
+    pickled by value (the code is stored inside the file).
+    """
+    wrapper = mlflow.pyfunc.load_model(str(export_dir)).unwrap_python_model()
+    cloudpickle.register_pickle_by_value(vial_classifier)
+    with open(pickle_path, "wb") as f:
+        cloudpickle.dump(wrapper, f)
+    print(f"  Validator model exported to: {pickle_path}")
 
 # ---- CLI ----
 @app.command()
@@ -242,7 +256,7 @@ def main():
 
     export_model(client, version)
     export_drift_baseline(client, version)
-
+    export_model_pickle()
 
 if __name__ == "__main__":
     app()
