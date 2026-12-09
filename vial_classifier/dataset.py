@@ -221,15 +221,15 @@ def create_dataloaders(train_dataset, val_dataset, test_dataset, batch_size=BATC
     val_data = GlassVialDataset(list(val_paths), list(val_labels), val_transforms)
     test_data = GlassVialDataset(list(test_paths), list(test_labels), val_transforms)
 
-    # num_workers=0 loads images in the main process (simple and deterministic)
+    # num_workers=2 loads images in the main process (simple and deterministic)
     train_loader = DataLoader(
-        train_data, batch_size=batch_size, shuffle=True, num_workers=0, pin_memory=True
+        train_data, batch_size=batch_size, shuffle=True, num_workers=2, pin_memory=True
     )
     val_loader = DataLoader(
-        val_data, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=True
+        val_data, batch_size=batch_size, shuffle=False, num_workers=2, pin_memory=True
     )
     test_loader = DataLoader(
-        test_data, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=True
+        test_data, batch_size=batch_size, shuffle=False, num_workers=2, pin_memory=True
     )
 
     print(f"  Train: {len(train_loader)} batches")

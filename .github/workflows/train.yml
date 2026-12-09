@@ -28,15 +28,22 @@ jobs:
           args: go run pipeline.go
           version: "0.21.10"
 
-      - name: Upload the exported model
-        uses: actions/upload-artifact@v4
+      - name: Upload the model for the course validator (single model.pkl)
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: model
+          path: models/model.pkl
+          if-no-files-found: error
+
+      - name: Upload the exported serving model (MLflow pyfunc folder)
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: model-serving
           path: models/model
           if-no-files-found: error
 
       - name: Upload the training artifacts (metrics, drift baseline, checkpoint)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: training-artifacts
           path: artifacts
@@ -45,15 +52,12 @@ jobs:
     needs: train
     runs-on: ubuntu-latest
     steps:
-      # The published validator is still the 2024 sklearn version (model/model.pkl + X_test.csv),
-      # so it cannot load our PyTorch pyfunc model. Kept as required by the project README and
-      # allowed to fail until a v2 validator is released (asked on LearnIt).
-      - name: Run the course model validator
+      - name: Run the course model validator (inference test on fixture images)
         uses: lasselundstenjensen/itu-sdse-project-model-validator@main
-        continue-on-error: true
+        with:
+          artifact_name: model
   deploy:
     needs: [train, validate]
-  
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -65,10 +69,10 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v7.0.1
 
-      - name: Download the exported model from the train job
-        uses: actions/download-artifact@v4
+      - name: Download the exported serving model from the train job
+        uses: actions/download-artifact@v8.0.2
         with:
-          name: model
+          name: model-serving
           path: models/model
 
       - name: Log in to GitHub Container Registry

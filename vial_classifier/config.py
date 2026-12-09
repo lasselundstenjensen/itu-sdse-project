@@ -66,6 +66,7 @@ MLFLOW_ARTIFACT_LOCATION = str(MLFLOW_STATE_DIR / "artifacts")
 # Model registry and export (from the deployment notebook)
 MODEL_ARTIFACT_PATH = "model_pyfunc"
 EXPORT_DIR = MODELS_DIR / "model"
+MODEL_PICKLE_PATH = MODELS_DIR / "model.pkl"
 
 PORT = 5001
 UPSTREAM_PORT = 5002
