@@ -8,22 +8,28 @@ version = "0.1.0"
 description = "Pharmaceutical vial impurity classification - MLOps pipeline (ITU BDS MLOps 2026)"
 readme = "README.md"
 requires-python = "~=3.13.0"
+# Packages that affect the model's numbers are pinned to the reference environment;
+# tooling (logging, CLI, progress bars) is left to the lockfile.
 dependencies = [
-    "boto3>=1.43.123",
-    "dvc>=3.67.1",
+    "boto3==1.43.59",
+    # Data fetch only (dvc pull of the metadata CSVs): does not affect the model
+    "dvc",
+    # Serving stack (serving/app.py, model-serve image); used directly, not only via mlflow
+    "fastapi==0.141.0",
     "loguru",
-    "mlflow>=2.18",
-    "numpy>=2.5.4",
-    "pandas>=3.1.0",
-    "pillow>=13.0.0",
+    "mlflow==3.17.1",
+    "numpy==2.5.1",
+    "pandas==2.3.3",
+    "pillow==12.3.0",
     "python-dotenv",
-    "requests>=2.34.2",
-    "scikit-learn>=1.9.1",
-    "scipy>=1.18.1",
-    "torch>=2.15.0",
-    "torchvision>=0.29.2",
+    "requests==2.34.2",
+    "scikit-learn==1.9.0",
+    "scipy==1.18.0",
+    "torch==2.13.0",
+    "torchvision==0.28.0",
     "tqdm",
     "typer",
+    "uvicorn==0.52.0",
 ]
 
 [dependency-groups]
@@ -46,6 +52,15 @@ name = "vial_classifier"
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[tool.uv]
+# Pinned to the reference environment without making them direct dependencies:
+# cloudpickle and joblib (de)serialize the model, setuptools comes in through mlflow.
+constraint-dependencies = [
+    "cloudpickle==3.1.2",
+    "joblib==1.5.3",
+    "setuptools==83.0.0",
+]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

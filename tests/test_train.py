@@ -291,3 +291,46 @@ def test_evaluate_logs_the_metrics_deployment_relies_on(mlflow_mock):
         "test_recall": results["recall"],
         "test_roc_auc": results["roc_auc"],
     }
+
+
+# --- limit_image_dataset (--limit smoke runs) --------------------------------
+
+
+def _items(n_class_0, n_class_1):
+    """(path, label) pairs ordered by class, like the training metadata."""
+    return [(f"clean_{i}.jpg", 0) for i in range(n_class_0)] + [
+        (f"defect_{i}.jpg", 1) for i in range(n_class_1)
+    ]
+
+
+def test_limit_keeps_both_classes_although_the_metadata_is_ordered_by_class():
+    limited = train.limit_image_dataset(_items(100, 300), limit=20)
+
+    assert len(limited) == 20
+    assert [label for _, label in limited].count(0) == 10
+    assert [label for _, label in limited].count(1) == 10
+
+
+def test_an_odd_limit_gives_the_extra_image_to_the_defective_class():
+    limited = train.limit_image_dataset(_items(100, 300), limit=15)
+
+    assert [label for _, label in limited].count(0) == 7
+    assert [label for _, label in limited].count(1) == 8
+
+
+def test_limit_takes_the_first_images_of_each_class_in_order():
+    limited = train.limit_image_dataset(_items(5, 5), limit=4)
+
+    assert limited == [
+        ("clean_0.jpg", 0),
+        ("clean_1.jpg", 0),
+        ("defect_0.jpg", 1),
+        ("defect_1.jpg", 1),
+    ]
+
+
+@pytest.mark.parametrize("limit", [None, 400, 1000], ids=["no-limit", "exact-size", "larger"])
+def test_no_limit_or_a_large_one_keeps_the_dataset_unchanged(limit):
+    items = _items(100, 300)
+
+    assert train.limit_image_dataset(items, limit) is items
