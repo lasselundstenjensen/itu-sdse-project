@@ -40,9 +40,6 @@ Based on the [Cookiecutter Data Science](https://cookiecutter-data-science.drive
 │       └── images
 │           ├── train      <- 730 training images; metadata.csv is DVC-tracked
 │           └── test       <- 10 held-out test images; metadata.csv is DVC-tracked
-├── docker
-│   ├── Dockerfile.train        <- Training image
-│   └── Dockerfile.model-serve  <- Serving image (the pipeline adds the model)
 ├── docs                   <- Assignment, dataset documentation, diagrams
 ├── infra/azure            <- Azure setup guide and Container App spec
 ├── models                 <- Exported MLflow pyfunc model (models/model), not in git
@@ -54,6 +51,7 @@ Based on the [Cookiecutter Data Science](https://cookiecutter-data-science.drive
     ├── dataset.py         <- Download images, Dataset class, stratified split, loaders
     ├── features.py        <- Image transforms and dataset statistics
     ├── modeling
+    │   ├── Dockerfile         <- Training image
     │   ├── model.py           <- SimpleCNN architecture
     │   ├── train.py           <- Training entry point (MLflow logging + registration)
     │   ├── evaluate.py        <- Test-set evaluation
@@ -64,6 +62,7 @@ Based on the [Cookiecutter Data Science](https://cookiecutter-data-science.drive
     ├── monitoring
     │   └── drift.py       <- KS-test drift detection over the inference log
     └── serving
+        ├── Dockerfile         <- Serving image (the pipeline adds the model)
         ├── app.py             <- FastAPI app: /health, /invocations, /infer, /version, /drift
         └── check_endpoint.py  <- Manual check of a running endpoint
 ```

@@ -139,7 +139,7 @@ Do Phases 3–6 on a single branch, `feat/training-pipeline`, with one commit pe
 
 ## Phase 5: Training container
 
-- [X] 5.1 `docker/Dockerfile.train`:
+- [X] 5.1 `vial_classifier/modeling/Dockerfile`:
   - `python:3.13-slim` + uv
   - `COPY pyproject.toml uv.lock` → `uv sync --frozen --no-dev` (dependencies cached in their own layer; CPU torch)
   - `COPY vial_classifier/ .dvc/ data/**/*.dvc` → install the project
@@ -151,7 +151,7 @@ Do Phases 3–6 on a single branch, `feat/training-pipeline`, with one commit pe
 - [X] 5.5 Smoke run: `docker run ... vial-train --epochs 1 --limit 20`
 - [X] 5.6 `make train-docker` target
 - [X] 5.7 Hand-off note for Person D (Dagger): image build context, command, args, env vars, output directories
-  - Build context: repository root. Build with `docker build -f docker/Dockerfile.train -t vial-train .`.
+  - Build context: repository root. Build with `docker build -f vial_classifier/modeling/Dockerfile -t vial-train .`.
   - The entrypoint is `python -m vial_classifier.modeling.train`; pass `--epochs 1 --limit 20` for CI smoke runs.
   - Mount `/app/data`, `/app/artifacts`, and `/app/mlflow-state` to persistent job directories. No required environment variables.
 

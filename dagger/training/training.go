@@ -16,7 +16,7 @@ var dag = dagger.Connect()
 // How often to run the image download before giving up
 const downloadAttempts = 3
 
-// The training image, built from docker/Dockerfile.train
+// The training image, built from vial_classifier/modeling/Dockerfile
 func Image(source *dagger.Directory) *dagger.Container {
 	return source.
 		DockerBuild(dagger.DirectoryDockerBuildOpts{Dockerfile: config.TrainDockerfile}).
