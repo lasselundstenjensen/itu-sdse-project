@@ -30,9 +30,6 @@ def deploy_pipeline():
         exp.experiment_name,
     )
 
-    print(paths.tracking_uri)
-    print(paths.artifact_location)
-
     best_run = get_best_run(
         exp.experiment_name
     )

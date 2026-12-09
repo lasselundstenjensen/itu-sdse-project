@@ -3,13 +3,9 @@ import mlflow
 from mlflow.tracking import MlflowClient
 
 
-def wait_for_deployment(
-    model_name: str,
-    version: str | int,
-    stage: str = "Staging",
-    max_attempts: int = 20,
-) -> bool:
+def wait_for_deployment(model_name: str, version: str | int, stage: str = "Staging", max_attempts: int = 20,) -> bool:
 
+    client = MlflowClient()
     for _ in range(max_attempts):
 
         model_version_details = dict(
