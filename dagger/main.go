@@ -35,6 +35,27 @@ func (m *VialPipeline) Test(
 		Stdout(ctx)
 }
 
+// Train the model and return the artifacts directory (checkpoint, metrics, image statistics)
+//
+// Runs the decomposed notebook, one step per module:
+// data (src.dataset) -> validation + split (src.features) -> training (src.modeling.train).
+func (m *VialPipeline) Train(
+	// Project root.
+	// +defaultPath="/"
+	// +ignore=[".git", ".venv", "**/__pycache__", "**/*.egg-info", "data/images/raw", "data/test/*.jpg", "artifacts", "mlflow-state", "models"]
+	source *dagger.Directory,
+) *dagger.Directory {
+	return m.PythonEnv(source).
+		// .git is not copied into the container, and without it `dvc pull`
+		// refuses to run, so the metadata CSVs would be missing.
+		WithExec([]string{"dvc", "config", "--local", "core.no_scm", "true"}).
+		WithExec([]string{"dvc", "pull"}).
+		WithExec([]string{"python", "-m", "src.dataset"}).
+		WithExec([]string{"python", "-m", "src.features"}).
+		WithExec([]string{"python", "-m", "src.modeling.train"}).
+		Directory("/src/artifacts")
+}
+
 // Python container with the project's dependencies installed and the source mounted
 func (m *VialPipeline) PythonEnv(
 	// Project root.
