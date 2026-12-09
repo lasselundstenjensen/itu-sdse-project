@@ -1,0 +1,17 @@
+.git
+.venv
+data
+notebooks
+docs
+reports
+references
+tests
+mlflow-state
+artifacts
+**/__pycache__
+.pytest_cache
+.ruff_cache
+
+
+models/*
+!models/model
