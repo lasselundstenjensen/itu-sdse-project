@@ -106,11 +106,10 @@ def deploy_pipeline():
     "drift": results,
 }
 
-print(deploy_pipeline())
-print(
-    json.dumps(
-        deploy_pipeline(),
-        indent=2,
-        default=str,
-    )
-)
+#print(
+#    json.dumps(
+#        deploy_pipeline(),
+#        indent=2,
+#        default=str,
+#    )
+#)

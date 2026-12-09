@@ -38,8 +38,8 @@ class Deployment_Paths:
 
     @property
     def tracking_uri(self)->str:
-        return f"sqlite:///{self.mlflow_state_dir / 'mlflow.db'}"
-
+        return f"sqlite:///{self.mlflow_state_dir / 'mlflow-clean.db'}"
+    
     @property
     def artifact_location(self)-> str:
         return str(self.mlflow_state_dir/'artifacts')
