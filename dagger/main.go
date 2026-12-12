@@ -6,6 +6,7 @@ package main
 import (
 	"dagger/pipeline/internal/dagger"
 	"dagger/pipeline/internal/helpers"
+	"strconv"
 )
 
 type Pipeline struct{}
@@ -19,10 +20,28 @@ download_with_dvc("` + objectStore + `/images/metadata.csv", "data/images/metada
 download_with_dvc("` + objectStore + `/test/metadata.csv", "data/test/metadata.csv")
 pull_data_from_dvc()
 `
+const validateMetrics = `
+import json, pathlib, sys
 
-// This is the Python container with the projects dependencies installed
+metrics_path = pathlib.Path("/app/artifacts/test_results.json")
+min_macro_f1 = float(sys.argv[1])
+
+if not metrics_path.is_file():
+    print(f"Missing required metrics file: {metrics_path}", file=sys.stderr)
+    sys.exit(1)
+
+data = json.loads(metrics_path.read_text())
+macro_f1 = float(data["classification_report"]["macro avg"]["f1-score"])
+
+if macro_f1 < min_macro_f1:
+    print(f"Validation failed: macro_f1={macro_f1} < required {min_macro_f1}", file=sys.stderr)
+    sys.exit(1)
+
+print(f"Validation passed: macro_f1={macro_f1} >= {min_macro_f1}")
+`
+
+// this is the Python container with the projects dependencies installed
 func (m *Pipeline) Environment(
-	//The projects source directory
 	// +defaultPath="/"
 	// +ignore=["*","!notebooks/requirements.txt","!notebooks/src/**","**/__pycache__"]
 	source *dagger.Directory,
@@ -37,9 +56,7 @@ func (m *Pipeline) Environment(
 		WithEnvVariable("PYTHONPATH", "/app/notebooks/src")
 }
 
-// Container with the data downloaded and a model trained and logged to MLflow
 func (m *Pipeline) Train(
-	// The project source directory
 	// +defaultPath="/"
 	// +ignore=["*", "!notebooks/requirements.txt", "!notebooks/src/**", "**/__pycache__"]
 	source *dagger.Directory,
@@ -54,31 +71,47 @@ func (m *Pipeline) Train(
 		WithExec(helpers.TrainArgs(epochs))
 }
 
-// Below function exports artifacts from Train to repo so it doesn't just exist in the container
-func (m *Pipeline) Artifacts(
-	// The projects source directory
+// validates test metrics against the minimum required threshold
+func (m *Pipeline) Validate(
 	// +defaultPath="/"
 	// +ignore=["*", "!notebooks/requirements.txt", "!notebooks/src/**", "**/__pycache__"]
 	source *dagger.Directory,
-	// Number of training epochs
 	// +default=10
 	epochs int,
-) *dagger.Directory {
+	// +default=0.8
+	minMacroF1 float64,
+) *dagger.Container {
 	return m.Train(source, epochs).
+		WithExec([]string{"python", "-c", validateMetrics, strconv.FormatFloat(minMacroF1, 'f', -1, 64)})
+}
+
+// returns validated artifacts
+func (m *Pipeline) Artifacts(
+	// +defaultPath="/"
+	// +ignore=["*", "!notebooks/requirements.txt", "!notebooks/src/**", "**/__pycache__"]
+	source *dagger.Directory,
+	// +default=10
+	epochs int,
+	// Minimum required macro F1 score
+	// +default=0.8
+	minMacroF1 float64,
+) *dagger.Directory {
+	return m.Validate(source, epochs, minMacroF1).
 		Directory("/app/artifacts")
 }
 
-// Runs the deployment stage and returns the exported serving model.
+// returns the exported serving model
 func (m *Pipeline) Deploy(
-	// The projects source directory
 	// +defaultPath="/"
 	// +ignore=["*", "!notebooks/requirements.txt", "!notebooks/src/**", "**/__pycache__"]
 	source *dagger.Directory,
 	// Number of training epochs
 	// +default=10
 	epochs int,
+	// +default=0.8
+	minMacroF1 float64,
 ) *dagger.Directory {
-	return m.Train(source, epochs).
+	return m.Validate(source, epochs, minMacroF1).
 		WithExec([]string{"python", "notebooks/src/deployment_cli.py", "deploy"}).
 		Directory("/app/models/model")
 }
