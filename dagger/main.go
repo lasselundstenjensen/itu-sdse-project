@@ -37,6 +37,7 @@ func (m *Pipeline) Environment() *dagger.Container {
 		WithDirectory("/app", m.Source).
 		WithEnvVariable("PYTHONPATH", "/app/notebooks/src")
 
+}
 
 const validateMetrics = `
 import json, pathlib, sys
@@ -58,22 +59,7 @@ if macro_f1 < min_macro_f1:
 print(f"Validation passed: macro_f1={macro_f1} >= {min_macro_f1}")
 `
 
-// this is the Python container with the projects dependencies installed
-func (m *Pipeline) Environment(
-	// +defaultPath="/"
-	// +ignore=["*","!notebooks/requirements.txt","!notebooks/src/**","**/__pycache__"]
-	source *dagger.Directory,
-) *dagger.Container {
-	return dag.Container().
-		From("python:3.14-slim").
-		WithMountedCache("/root/.cache/pip", dag.CacheVolume("pip-cache")).
-		WithWorkdir("/app").
-		WithFile("/app/notebooks/requirements.txt", source.File("notebooks/requirements.txt")).
-		WithExec([]string{"pip", "install", "-r", "notebooks/requirements.txt"}).
-		WithDirectory("/app", source).
-		WithEnvVariable("PYTHONPATH", "/app/notebooks/src")
-}
-
+// Train calls for data and trains via the train cli
 func (m *Pipeline) Train(
 	// Number of training epochs
 	// +default=10
@@ -81,9 +67,21 @@ func (m *Pipeline) Train(
 ) *dagger.Container {
 	return m.Environment().
 		WithExec([]string{"python", "-m", "vial_classifier.data.fetch"}).
-		WithExec([]string{"python", "-m", "vial_classifier.training.cli", "--num_epochs", strconv.Itoa(epochs)})
 		//call to helpers
 		WithExec(helpers.TrainArgs(epochs))
+}
+
+// Validate checks the test metrics against the minimum required macro F1 score
+func (m *Pipeline) Validate(
+	// Number of training epochs
+	// +default=10
+	epochs int,
+	// Minimum required macro F1 score
+	// +default=0.8
+	minMacroF1 float64,
+) *dagger.Container {
+	return m.Train(epochs).
+		WithExec([]string{"python", "-c", validateMetrics, strconv.FormatFloat(minMacroF1, 'f', -1, 64)})
 }
 
 // Below function exports artifacts from Train to repo so it doesn't just exist in the container
@@ -91,8 +89,11 @@ func (m *Pipeline) Artifacts(
 	// Number of training epochs
 	// +default=10
 	epochs int,
+	// Minimum required macro F1 score
+	// +default=0.8
+	minMacroF1 float64,
 ) *dagger.Directory {
-	return m.Train(epochs).Directory("/app/artifacts")
+	return m.Validate(epochs, minMacroF1).Directory("/app/artifacts")
 }
 
 // returns the exported serving model
@@ -100,8 +101,11 @@ func (m *Pipeline) Deploy(
 	// Number of training epochs
 	// +default=10
 	epochs int,
+	// Minimum required macro F1 score
+	// +default=0.8
+	minMacroF1 float64,
 ) *dagger.Directory {
-	return m.Train(epochs).
+	return m.Validate(epochs, minMacroF1).
 		WithExec([]string{"python", "notebooks/src/deployment_cli.py", "deploy"}).
 		Directory("/app/models/model")
 }
