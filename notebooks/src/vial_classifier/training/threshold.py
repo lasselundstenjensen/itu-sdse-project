@@ -65,4 +65,4 @@ def tune_threshold(model, val_loader, device=device, threshold_range=None):
     mlflow.log_param("optimal_threshold", best_threshold)
     mlflow.log_metric("optimal_threshold_macro_f1", best_f1)
 
-    return best_threshold
+    return float(best_threshold)
