@@ -31,36 +31,45 @@ func main() {
 		From("python:3.13-slim").
 		WithEnvVariable("PYTHONPATH", "src").
 		WithEnvVariable("DVC_NO_ANALYTICS", "1").
-		WithExec([]string{"pip", "install", "--no-cache-dir", "boto3", "dvc"}).
 		WithDirectory("/app", src).
-		WithWorkdir("/app")
+		WithWorkdir("/app").
+		WithExec([]string{"pip", "install", "--no-cache-dir", "-r", "notebooks/requirements.txt"})
 
-	// Step 1: restore metadata from DVC and download images
-	out, err := python.
+	// Step 1: restore metadata and download images
+	data := python.
 		WithExec([]string{"dvc", "checkout"}).
-		WithExec([]string{"sh", "-c", "python -c 'from ccds.dataset import pull_data_from_dvc; pull_data_from_dvc()' && ls data/images/raw | wc -l"}).
-		Stdout(ctx)
+		WithExec([]string{"sh", "-c", "python -c 'from ccds.dataset import pull_data_from_dvc; pull_data_from_dvc()' && ls data/images/raw | wc -l"})
+
+	out, err := data.Stdout(ctx)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "step failed: get data", err)
 		os.Exit(1)
 	}
 	fmt.Print(out)
 
-	// Steps 2 to 4: still placeholders
-	for _, step := range []string{"prepare data", "train model", "save model"} {
-		out, err := runStep(ctx, client, step)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "step failed:", step, err)
-			os.Exit(1)
-		}
-		fmt.Print(out)
-	}
-}
+	// Steps 2 and 3: prepare data and train model
+	trained := data.
+		WithExec([]string{"python", "-m", "ccds.modeling.train"})
 
-// runStep is a placeholder. Later it will run the real commands.
-func runStep(ctx context.Context, client *dagger.Client, name string) (string, error) {
-	return client.Container().
-		From("python:3.13-slim").
-		WithExec([]string{"echo", "PLACEHOLDER: " + name}).
-		Stdout(ctx)
+	out, err = trained.Stdout(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "step failed: train model", err)
+		os.Exit(1)
+	}
+	fmt.Print(out)
+
+	// Step 4: export the trained model checkpoint
+	if err := os.MkdirAll("../artifacts", 0755); err != nil {
+		fmt.Fprintln(os.Stderr, "could not create artifacts folder:", err)
+		os.Exit(1)
+	}
+
+	_, err = trained.File("/app/artifacts/vial_cnn_model.pth").
+		Export(ctx, "../artifacts/vial_cnn_model.pth")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "step failed: save model", err)
+		os.Exit(1)
+	}
+
+	fmt.Println("Model exported to artifacts/vial_cnn_model.pth")
 }
