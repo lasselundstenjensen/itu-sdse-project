@@ -3,6 +3,7 @@ import uvicorn
 from classifier_deployment.config02 import (
     Experiment_Config,
     Deployment_Paths,
+    Serving_Ports,
 )
 
 from serving_api import (create_app)
@@ -15,11 +16,12 @@ def main():
 
     exp = Experiment_Config()
     paths = Deployment_Paths()
+    ports = Serving_Ports()
 
     scoring_proc = start_scoring_server(
         model_path=str(paths.export_dir),
-        host="127.0.0.1",
-        port=5001,
+        host=ports.upstream_host,
+        port=ports.upstream_port,
     )
 
     def drift_runner(days):
@@ -33,8 +35,8 @@ def main():
 
     app = create_app(
         model_path=paths.export_dir,
-        upstream_host="127.0.0.1",
-        upstream_port=5001,
+        upstream_host=ports.upstream_host,
+        upstream_port=ports.upstream_port,
         scoring_proc_getter=lambda: scoring_proc,
         drift_runner=drift_runner,
         drift_default_days=exp.drift_default_days,
@@ -43,7 +45,7 @@ def main():
     uvicorn.run(
         app,
         host="0.0.0.0",
-        port=8000,
+        port=ports.port,
     )
     
 if __name__ == "__main__":

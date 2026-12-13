@@ -58,9 +58,7 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
             weights_only=True,
         )
 
-        self.model = SimpleCNN(
-            num_classes=self.image_config.num_classes
-        )
+        self.model = SimpleCNN()
 
         # Support either a training checkpoint containing model_state_dict
         # or a state dictionary saved directly.
