@@ -404,13 +404,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         VialImageDataset(train_records, train_transform),
         batch_size=args.batch_size,
         shuffle=True,
-        num_workers=0,
+        num_workers=2,
     )
     validation_loader = DataLoader(
         VialImageDataset(validation_records, validation_transform),
         batch_size=args.batch_size,
         shuffle=False,
-        num_workers=0,
+        num_workers=2,
     )
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
