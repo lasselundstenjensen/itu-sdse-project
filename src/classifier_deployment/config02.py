@@ -5,7 +5,7 @@ PROD_ENDPOINT = "https://mlops-itu-jtk.ondigitalocean.app"
 # Where the exported servable model goes (this is what gets baked into the Docker image)
 EXPORT_DIR = "models/model"
 model_path = EXPORT_DIR
-PROJECT_ROOT=Path(__file__).resolve().parents[3]
+PROJECT_ROOT=Path(__file__).resolve().parents[2]
 
 
 @dataclass(frozen=True)

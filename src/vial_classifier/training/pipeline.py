@@ -37,7 +37,7 @@ def save_and_log_model_artifacts(
                 image_config.image_size,
             ),
             "output_shape": (1,),
-            "threshold": optimal_threshold,
+            "threshold": float(optimal_threshold),
             "num_classes": image_config.num_classes,
         },
         checkpoint_path,
