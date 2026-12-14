@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import random
 import warnings
@@ -40,6 +41,7 @@ IMAGE_STD = (0.229, 0.224, 0.225)
 METADATA_PATH = Path("data/images/metadata.csv")
 IMAGE_DIR = Path("data/images/raw")
 CHECKPOINT_PATH = Path("artifacts/vial_cnn_model.pth")
+DRIFT_BASELINE_PATH = Path("artifacts/drift_baseline_stats.json")
 
 ImageRecord = tuple[Path, int]
 ImageTransform = Callable[[Image.Image], torch.Tensor]
@@ -348,6 +350,103 @@ def tune_threshold(
     return best_threshold
 
 
+def compute_drift_baseline(
+    model: SimpleCNN,
+    data_loader: DataLoader,
+    device: torch.device | str,
+    threshold: float,
+) -> dict[str, object]:
+    model.eval()
+
+    image_means: list[np.ndarray] = []
+    image_stds: list[np.ndarray] = []
+    class_counts = {0: 0, 1: 0}
+    prediction_counts = {0: 0, 1: 0}
+    confidences: list[float] = []
+    embeddings: list[np.ndarray] = []
+
+    def capture_embedding(
+        _module: torch.nn.Module,
+        _inputs: tuple[torch.Tensor, ...],
+        output: torch.Tensor,
+    ) -> None:
+        embeddings.append(output.detach().cpu().numpy())
+
+    handle = model.fc1.register_forward_hook(capture_embedding)
+    try:
+        with torch.no_grad():
+            for images, labels in data_loader:
+                images = images.to(device)
+                logits = model(images)
+                probabilities = torch.sigmoid(logits).view(-1).cpu().numpy()
+                predictions = (probabilities >= threshold).astype(int)
+
+                image_means.append(
+                    images.mean(dim=(0, 2, 3)).cpu().numpy()
+                )
+                image_stds.append(
+                    images.std(dim=(0, 2, 3)).cpu().numpy()
+                )
+
+                for label in labels.cpu().numpy().flatten():
+                    class_counts[int(label)] += 1
+                for prediction in predictions:
+                    prediction_counts[int(prediction)] += 1
+                confidences.extend(probabilities.tolist())
+    finally:
+        handle.remove()
+
+    mean_arrays = np.asarray(image_means)
+    std_arrays = np.asarray(image_stds)
+    confidence_values = np.asarray(confidences, dtype=float)
+
+    baseline_stats: dict[str, object] = {
+        "image_statistics": {
+            "mean_r": float(np.mean(mean_arrays[:, 0])) if mean_arrays.size else 0.0,
+            "mean_g": float(np.mean(mean_arrays[:, 1])) if mean_arrays.size else 0.0,
+            "mean_b": float(np.mean(mean_arrays[:, 2])) if mean_arrays.size else 0.0,
+            "std_r": float(np.mean(std_arrays[:, 0])) if std_arrays.size else 0.0,
+            "std_g": float(np.mean(std_arrays[:, 1])) if std_arrays.size else 0.0,
+            "std_b": float(np.mean(std_arrays[:, 2])) if std_arrays.size else 0.0,
+        },
+        "class_distribution": {
+            "class_0_count": class_counts[0],
+            "class_1_count": class_counts[1],
+            "total": class_counts[0] + class_counts[1],
+        },
+        "prediction_distribution": {
+            "pred_0_count": prediction_counts[0],
+            "pred_1_count": prediction_counts[1],
+            "total": prediction_counts[0] + prediction_counts[1],
+        },
+        "confidence_statistics": {
+            "mean": float(np.mean(confidence_values)) if confidence_values.size else 0.0,
+            "std": float(np.std(confidence_values)) if confidence_values.size else 0.0,
+            "min": float(np.min(confidence_values)) if confidence_values.size else 0.0,
+            "max": float(np.max(confidence_values)) if confidence_values.size else 0.0,
+        },
+        "embedding_statistics": {"mean": [], "std": []},
+    }
+
+    if embeddings:
+        embedding_array = np.concatenate(embeddings, axis=0)
+        embedding_mean = np.mean(embedding_array, axis=0)
+        embedding_std = np.std(embedding_array, axis=0)
+        baseline_stats["embedding_statistics"] = {
+            "mean": embedding_mean.tolist(),
+            "std": embedding_std.tolist(),
+            "shape": int(embedding_array.shape[1]),
+        }
+
+    return baseline_stats
+
+
+def save_drift_baseline(baseline_stats: dict[str, object], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as output:
+        json.dump(baseline_stats, output, indent=2)
+
+
 def save_checkpoint(
     model: SimpleCNN, path: Path, threshold: float
 ) -> None:
@@ -392,6 +491,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
     parser.add_argument("--learning-rate", type=float, default=DEFAULT_LEARNING_RATE)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument(
+        "--drift-baseline-output",
+        type=Path,
+        default=DRIFT_BASELINE_PATH,
+    )
     args = parser.parse_args(argv)
 
     seed_everything(args.seed)
@@ -423,8 +527,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         random_seed=args.seed,
     )
     threshold = tune_threshold(model, validation_loader, device)
+    baseline_stats = compute_drift_baseline(
+        model,
+        validation_loader,
+        device=device,
+        threshold=threshold,
+    )
+    save_drift_baseline(baseline_stats, args.drift_baseline_output)
     save_checkpoint(model, args.output, threshold)
     print(f"Saved SimpleCNN checkpoint to {args.output}")
+    print(
+        f"Saved drift baseline statistics to {args.drift_baseline_output}"
+    )
 
 
 if __name__ == "__main__":
