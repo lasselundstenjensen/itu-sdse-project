@@ -23,7 +23,7 @@ type: Microsoft.App/containerApps
 location: Sweden Central
 
 properties:
-  managedEnvironmentId: /subscriptions/__SUBSCRIPTION_ID__/resourceGroups/__RESOURCE_GROUP__/providers/Microsoft.App/managedEnvironments/__ENVIRONMENT__
+  managedEnvironmentId: /subscriptions/a4a91fe2-6c2c-4131-b73b-a00c5e69190a/resourceGroups/mlops-itu-rg/providers/Microsoft.App/managedEnvironments/mlops-itu-env
 
   configuration:
     # There is no per-path ingress routing to configure: a Container App has a
@@ -39,7 +39,7 @@ properties:
   template:
     containers:
       - name: model-serve
-        image: ghcr.io/__OWNER__/model-serve:__TAG__
+        image: ghcr.io/peter-mitch1/model-serve:latest
         resources:
           # Consumption plan only allows fixed CPU/memory pairs; 1 vCPU
           # pairs with 2Gi. For 1Gi of RAM use cpu: 0.5 instead.
