@@ -17,6 +17,7 @@ from vial_classifier.training.mlflow_tracking import setup_mlflow_tracking
 from vial_classifier.training.pipeline import run_training
 from vial_classifier.training.status_report import print_training_summary
 from vial_classifier.training.model_registration import register_model_version
+from vial_classifier.training.pickle_export import export_validator_model
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train the vial classifier.")
@@ -80,6 +81,13 @@ def main() -> None:
     paths=paths,
     device=device,
 )
+    export_validator_model(
+    model=training_result["model"],
+    image_config=image_config,
+    threshold=training_result["optimal_threshold"],
+    output_path=paths.artifact_dir / "model.pkl",
+)
+    
     registration = register_model_version(
     run_id=training_result["training_run_id"],
     model_name=mlflow_config.model_name,
