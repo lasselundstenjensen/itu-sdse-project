@@ -20,7 +20,7 @@
 name: mlops-itu-jtk
 type: Microsoft.App/containerApps
 # Frankfurt equivalent of fra1. Must match the environment's region.
-location: Norway East
+location: Sweden Central
 
 properties:
   managedEnvironmentId: /subscriptions/__SUBSCRIPTION_ID__/resourceGroups/__RESOURCE_GROUP__/providers/Microsoft.App/managedEnvironments/__ENVIRONMENT__
