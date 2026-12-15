@@ -81,24 +81,38 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
             identifier = image_input.name
 
         elif isinstance(image_input, str):
-            # A local path is convenient for trusted local testing. For a
-            # public API, send base64 instead and disable path access.
-            candidate = Path(image_input)
-            if candidate.is_file():
+
+            # Only attempt filesystem lookup for short strings.
+            # Long strings are treated as base64 image data.
+            is_local_file = False
+
+            if len(image_input) < 255:
+                try:
+                    candidate = Path(image_input)
+                    is_local_file = candidate.is_file()
+                except OSError:
+                    is_local_file = False
+
+            if is_local_file:
                 image = Image.open(candidate).convert("RGB")
                 identifier = candidate.name
+
             else:
                 try:
                     image_bytes = base64.b64decode(
                         image_input,
                         validate=True,
                     )
-                    image = Image.open(BytesIO(image_bytes)).convert("RGB")
+
+                    image = Image.open(
+                        BytesIO(image_bytes)
+                    ).convert("RGB")
+
                     identifier = "<base64-image>"
+
                 except (ValueError, UnidentifiedImageError) as exc:
                     raise ValueError(
-                        "String input must be an existing local image path "
-                        "or valid base64-encoded image data."
+                        "Invalid base64 image input."
                     ) from exc
         else:
             raise TypeError(

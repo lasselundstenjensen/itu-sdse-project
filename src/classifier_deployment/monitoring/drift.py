@@ -5,17 +5,36 @@ from pathlib import Path
 import json
 
 def load_inference_logs(log_path):
-    """Load the inference log JSON file (may not exist yet)."""
-    if not Path(log_path).exists():
+    """Load inference records from a JSONL file."""
+
+    log_path = Path(log_path)
+
+    if not log_path.is_file():
         return []
-    try:
-        with open(log_path, 'r') as f:
-            logs = json.load(f)
-            if not isinstance(logs, list):
-                return []
-            return logs
-    except Exception as e:
-        return []
+
+    logs = []
+
+    with log_path.open("r", encoding="utf-8") as f:
+        for line_number, line in enumerate(f, start=1):
+
+            line = line.strip()
+
+            if not line:
+                continue
+
+            try:
+                record = json.loads(line)
+
+                if isinstance(record, dict):
+                    logs.append(record)
+
+            except json.JSONDecodeError as exc:
+                print(
+                    f"Warning: Invalid JSON on line "
+                    f"{line_number}: {exc}"
+                )
+
+    return logs
 
 def filter_logs_by_time(logs, days):
     """Only keep log entries from the last N days."""

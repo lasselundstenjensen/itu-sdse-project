@@ -26,11 +26,11 @@ with open(
     )
 
 payload = {
-    "instances": [img_b64]
+    "inputs": [img_b64]
 }
 
 response = requests.post(
-    "http://127.0.0.1:8000/infer",
+    "http://127.0.0.1:5001/infer",
     json=payload,
     timeout=60,
 )

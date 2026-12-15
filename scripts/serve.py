@@ -10,7 +10,7 @@ from serving_api import (create_app)
 
 from scoring_server import (start_scoring_server)
 
-from classifier_deployment.drift import (run_drift_detection,)
+from classifier_deployment.monitoring.drift import (run_drift_detection,)
 
 def main():
 
