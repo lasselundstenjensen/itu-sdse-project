@@ -13,7 +13,7 @@ import (
 
 // pythonImage const will be the base image for every container in this pipeline
 // Will probably change it to python 3.13 because it looks like that is what Lasses validator needs.
-const pythonImage = "python:3.14-slim"
+const pythonImage = "python:3.13-slim"
 
 // servingPort is for FastAPI pulic port.
 const servingPort = 5001
