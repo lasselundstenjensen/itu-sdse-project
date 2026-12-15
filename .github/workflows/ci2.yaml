@@ -2,16 +2,16 @@ name: Vial Classifier
 
 on:
   push:
-    branches: [main]
+    branches: [main, test-dagger]
     paths:
-      - "dagger/**"
-      - "notebooks/**"
-      - ".github/workflows/vial-classifier.yml"
+      # - "dagger/**"
+      # - "notebooks/**"
+      # - ".github/workflows/vial-classifier.yml"
   pull_request:
     paths:
-      - "dagger/**"
-      - "notebooks/**"
-      - ".github/workflows/vial-classifier.yml"
+      # - "dagger/**"
+      # - "notebooks/**"
+      # - ".github/workflows/vial-classifier.yml"
   workflow_dispatch:
     inputs:
       epochs:
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run Dagger validation
         uses: dagger/dagger-for-github@v8.4.1
