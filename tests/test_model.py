@@ -2,8 +2,8 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from modeling.model import SimpleCNN
-from modeling.train import (
+from ccds.modeling.model import SimpleCNN
+from ccds.modeling.train import (
     compute_drift_baseline,
     load_checkpoint,
     save_checkpoint,
