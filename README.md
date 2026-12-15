@@ -60,6 +60,8 @@ classification threshold, and class count. The linked model-validator action
 expects a separate `model/model.pkl` joblib artifact containing a scikit-learn
 model for 12-column tabular inputs, so it cannot validate this image CNN
 checkpoint.
+It also writes `artifacts/drift_baseline_stats.json` using the validation set,
+matching the baseline statistics format from the training notebook.
 
 > **NOTE:**
 > The Dagger workflow can be run locally or inside the GitHub workflow—both are viable options during development.

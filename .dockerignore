@@ -1,0 +1,11 @@
+.git
+.dvc
+data/
+.venv/
+.pytest_cache/
+**/__pycache__/
+.env
+.env.*
+mlflow-state/
+artifacts/*
+!artifacts/version.json
