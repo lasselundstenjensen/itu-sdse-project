@@ -69,6 +69,12 @@ class SimpleLoggingWrapper(mlflow.pyfunc.PythonModel):
 
         self.model.to(self.device)
         self.model.eval()
+
+        # Warm up PyTorch forward pass without writing to inference_log.json
+        with torch.no_grad():
+            dummy_tensor = torch.zeros((1, 3, *self.image_size), device=self.device)
+            _ = self.model(dummy_tensor)
+
         print("SimpleLoggingWrapper context loaded successfully!")
 
     def _create_model_from_checkpoint(self, checkpoint):

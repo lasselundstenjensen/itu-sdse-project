@@ -43,11 +43,9 @@ properties:
         resources:
           # Consumption plan only allows fixed CPU/memory pairs; 1 vCPU
           # pairs with 2Gi. For 1Gi of RAM use cpu: 0.5 instead.
-          cpu: 1.0
+          cpu: 2.0
           memory: 4Gi
         probes:
-          # Model loading is slow, so a startup probe holds off the other
-          # probes until /health first succeeds (~30s + 10 x 10s = up to 130s).
           - type: Startup
             httpGet:
               path: /health
@@ -55,14 +53,22 @@ properties:
             initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 10
-            failureThreshold: 10
-          # Restart the container if /health starts failing later on.
+            failureThreshold: 24
+          - type: Readiness
+            httpGet:
+              path: /health
+              port: 5001
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
           - type: Liveness
             httpGet:
               path: /health
               port: 5001
+            initialDelaySeconds: 15
             periodSeconds: 10
-            timeoutSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 3
 
     scale:

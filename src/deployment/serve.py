@@ -1,12 +1,13 @@
+import asyncio
 import json
 import os
 import subprocess
 import sys
-import urllib.error
-import urllib.request
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import requests
 import uvicorn
 from fastapi import FastAPI, Query, Request, Response
 
@@ -51,12 +52,27 @@ def _start_scoring_server() -> subprocess.Popen:
     )
 
 
+def _wait_for_upstream(proc: subprocess.Popen, deadline: float) -> None:
+    url = f"http://{UPSTREAM_HOST}:{UPSTREAM_PORT}/health"
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError("Scoring subprocess exited prematurely")
+        try:
+            r = requests.get(url, timeout=2.0)
+            if r.status_code == 200:
+                return
+        except requests.RequestException:
+            pass
+        time.sleep(0.5)
+    raise TimeoutError("Scoring subprocess did not become healthy within 120s")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global scoring_proc
-    # Allow skipping subprocess launch during unit tests when SKIP_SCORING_SERVER=1
     if os.getenv("SKIP_SCORING_SERVER") != "1":
         scoring_proc = _start_scoring_server()
+        await asyncio.to_thread(_wait_for_upstream, scoring_proc, time.time() + 120)
     yield
     if scoring_proc is not None and scoring_proc.poll() is None:
         scoring_proc.terminate()
@@ -68,13 +84,11 @@ app = FastAPI(lifespan=lifespan, docs_url=None, openapi_url=None, redoc_url=None
 
 def _upstream_health() -> int | None:
     try:
-        with urllib.request.urlopen(
+        resp = requests.get(
             f"http://{UPSTREAM_HOST}:{UPSTREAM_PORT}/health", timeout=1.0
-        ) as resp:
-            return resp.status
-    except urllib.error.HTTPError as e:
-        return e.code
-    except (urllib.error.URLError, TimeoutError, OSError):
+        )
+        return resp.status_code
+    except requests.RequestException:
         return None
 
 
@@ -103,26 +117,21 @@ def version():
 @app.post("/infer")
 async def invocations(request: Request):
     body = await request.body()
-    req = urllib.request.Request(
-        f"http://{UPSTREAM_HOST}:{UPSTREAM_PORT}/invocations",
-        data=body,
-        headers={"Content-Type": request.headers.get("content-type", "application/json")},
-        method="POST",
-    )
+    content_type = request.headers.get("content-type", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=300) as resp:
-            return Response(
-                content=resp.read(),
-                status_code=resp.status,
-                media_type=resp.headers.get("content-type", "application/json"),
-            )
-    except urllib.error.HTTPError as e:
-        return Response(
-            content=e.read(),
-            status_code=e.code,
-            media_type=e.headers.get("content-type", "application/json"),
+        resp = await asyncio.to_thread(
+            requests.post,
+            f"http://{UPSTREAM_HOST}:{UPSTREAM_PORT}/invocations",
+            data=body,
+            headers={"Content-Type": content_type},
+            timeout=300,
         )
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        return Response(
+            content=resp.content,
+            status_code=resp.status_code,
+            media_type=resp.headers.get("content-type", "application/json"),
+        )
+    except requests.RequestException as e:
         return Response(
             content=json.dumps({"status": "error", "detail": str(e)}),
             status_code=502,
