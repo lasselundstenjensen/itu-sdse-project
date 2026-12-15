@@ -1,8 +1,14 @@
 import torch
 from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
 
 from ccds.modeling.model import SimpleCNN
-from ccds.modeling.train import load_checkpoint, save_checkpoint
+from ccds.modeling.train import (
+    compute_drift_baseline,
+    load_checkpoint,
+    save_checkpoint,
+    save_drift_baseline,
+)
 
 
 class NotebookSimpleCNN(nn.Module):
@@ -73,3 +79,53 @@ def test_saved_checkpoint_reloads_same_output(tmp_path):
     }
     assert checkpoint["input_shape"] == (3, 64, 64)
     assert checkpoint["output_shape"] == (1,)
+
+
+def test_drift_baseline_matches_notebook_keys(tmp_path):
+    model = SimpleCNN().eval()
+    loader = DataLoader(
+        TensorDataset(
+            torch.zeros(4, 3, 64, 64),
+            torch.tensor([0, 0, 1, 1]),
+        ),
+        batch_size=2,
+    )
+
+    baseline = compute_drift_baseline(
+        model,
+        loader,
+        device="cpu",
+        threshold=0.5,
+    )
+
+    assert set(baseline) == {
+        "image_statistics",
+        "class_distribution",
+        "prediction_distribution",
+        "confidence_statistics",
+        "embedding_statistics",
+    }
+    assert baseline["class_distribution"] == {
+        "class_0_count": 2,
+        "class_1_count": 2,
+        "total": 4,
+    }
+    assert set(baseline["image_statistics"]) == {
+        "mean_r",
+        "mean_g",
+        "mean_b",
+        "std_r",
+        "std_g",
+        "std_b",
+    }
+    assert set(baseline["confidence_statistics"]) == {
+        "mean",
+        "std",
+        "min",
+        "max",
+    }
+    assert baseline["embedding_statistics"]["shape"] == 128
+
+    baseline_path = tmp_path / "drift_baseline_stats.json"
+    save_drift_baseline(baseline, baseline_path)
+    assert baseline_path.is_file()
