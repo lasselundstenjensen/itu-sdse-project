@@ -21,7 +21,7 @@ func main() {
 	// Exclude local data and build folders but keep the DVC cache.
 	src := client.Host().Directory("..", dagger.HostDirectoryOpts{
 		Exclude: []string{
-			"dagger", "artifacts", ".venv", "**/__pycache__",
+			"dagger", "artifacts", "models", ".venv", "**/__pycache__",
 			"data/images/metadata.csv", "data/images/raw",
 			"data/test/metadata.csv",
 		},
@@ -93,4 +93,28 @@ func main() {
 	}
 
 	fmt.Println("Model exported to artifacts/model.pkl")
+
+	// Step 6: export deployment artifacts
+	_, err = exported.Directory("/app/models/model").
+		Export(ctx, "../models/model")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "step failed: save MLflow model", err)
+		os.Exit(1)
+	}
+
+	_, err = exported.File("/app/artifacts/version.json").
+		Export(ctx, "../artifacts/version.json")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "step failed: save version information", err)
+		os.Exit(1)
+	}
+
+	_, err = trained.File("/app/artifacts/drift_baseline_stats.json").
+		Export(ctx, "../artifacts/drift_baseline_stats.json")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "step failed: save drift baseline", err)
+		os.Exit(1)
+	}
+
+	fmt.Println("Deployment artifacts exported successfully")
 }
