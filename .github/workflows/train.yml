@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
   actions: read
+  packages: write
 
 jobs:
   train:
@@ -40,3 +41,36 @@ jobs:
         uses: lasselundstenjensen/itu-sdse-project-model-validator@main
         with:
           artifact_name: model
+
+      - name: Build Docker image
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/model-serve:${GITHUB_SHA}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker build -t "$IMAGE" -f docker/Dockerfile.model-serve .
+
+      - name: Test Docker container
+        run: |
+          docker run -d --name model-serve -p 127.0.0.1:5001:5001 "$IMAGE"
+          trap 'docker logs model-serve; docker rm -f model-serve' EXIT
+
+          for i in {1..30}; do
+            if curl -fsS --max-time 2 http://localhost:5001/health; then
+              curl -fsS --max-time 10 http://localhost:5001/version
+              curl -fsS --max-time 10 http://localhost:5001/drift
+              exit 0
+            fi
+            sleep 2
+          done
+
+          exit 1
+
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Push Docker image
+        if: github.ref == 'refs/heads/main'
+        run: docker push "$IMAGE"
