@@ -43,7 +43,7 @@ properties:
         resources:
           # Consumption plan only allows fixed CPU/memory pairs; 1 vCPU
           # pairs with 2Gi. For 1Gi of RAM use cpu: 0.5 instead.
-          cpu: 2.0
+          cpu: 1.0
           memory: 4Gi
         probes:
           # Model loading is slow, so a startup probe holds off the other
