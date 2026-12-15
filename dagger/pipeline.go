@@ -33,6 +33,7 @@ func main() {
 		WithEnvVariable("DVC_NO_ANALYTICS", "1").
 		WithDirectory("/app", src).
 		WithWorkdir("/app").
+		WithExec([]string{"pip", "install", "--no-cache-dir", "torch==2.15.0+cpu", "torchvision==0.29.2+cpu", "--index-url", "https://download.pytorch.org/whl/cpu"}).
 		WithExec([]string{"pip", "install", "--no-cache-dir", "-r", "notebooks/requirements.txt"})
 
 	// Step 1: restore metadata and download images
@@ -72,4 +73,24 @@ func main() {
 	}
 
 	fmt.Println("Model exported to artifacts/vial_cnn_model.pth")
+
+	// Step 5: export the wrapped model for the validator
+	exported := trained.
+		WithExec([]string{"python", "-m", "ccds.modeling.export"})
+
+	out, err = exported.Stdout(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "step failed: export model", err)
+		os.Exit(1)
+	}
+	fmt.Print(out)
+
+	_, err = exported.File("/app/artifacts/model.pkl").
+		Export(ctx, "../artifacts/model.pkl")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "step failed: save exported model", err)
+		os.Exit(1)
+	}
+
+	fmt.Println("Model exported to artifacts/model.pkl")
 }

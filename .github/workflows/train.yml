@@ -1,0 +1,42 @@
+name: Train and Validate Model
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: dagger/go.mod
+          cache-dependency-path: dagger/go.sum
+
+      - name: Run Dagger pipeline
+        working-directory: dagger
+        run: go run .
+
+      - name: Upload Model Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: model
+          path: artifacts/model.pkl
+          if-no-files-found: error
+
+      - name: Run Model Inference Test Action
+        uses: lasselundstenjensen/itu-sdse-project-model-validator@main
+        with:
+          artifact_name: model
