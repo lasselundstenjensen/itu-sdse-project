@@ -30,7 +30,7 @@ class Deployment_Paths:
 
     @property
     def inference_log_path(self)-> Path:
-        return self.artifact_dir / "inference_log.json"
+        return self.artifact_dir / "inference.jsonl"
 
     @property
     def model_results_path(self)-> Path:
