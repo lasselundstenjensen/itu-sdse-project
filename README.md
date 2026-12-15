@@ -78,64 +78,83 @@ Below, we provide information on how we will assess the submission clustered aro
 ## Questions
 
 If you have any questions about the information shared here, please feel free to post them on Learnit. Answers to private emails on this topic will also be shared on Learnit, along with the original email content, so that everyone has access to the same information.
-
-# cc_project
-
-<a target="_blank" href="https://cookiecutter-data-science.drivendata.org/">
-    <img src="https://img.shields.io/badge/CCDS-Project%20template-328F97?logo=cookiecutter" />
-</a>
-
-cookiecutter setup for this thing
-
-## Project Organization
-
+## FILE STRUCTURE
 ```
-├── LICENSE            <- Open-source license if one is chosen
-├── Makefile           <- Makefile with convenience commands like `make data` or `make train`
-├── README.md          <- The top-level README for developers using this project.
+├── az_setup.md
+├── ci
+│   ├── dagger.gen.go
+│   ├── dagger.json
+│   ├── go.mod
+│   ├── go.sum
+│   ├── internal
+│   │   └── dagger
+│   │       └── dagger.gen.go
+│   ├── LICENSE
+│   ├── main.go
+│   └── README.md
 ├── data
-│   ├── external       <- Data from third party sources.
-│   ├── interim        <- Intermediate data that has been transformed.
-│   ├── processed      <- The final, canonical data sets for modeling.
-│   └── raw            <- The original, immutable data dump.
-│
-├── docs               <- A default mkdocs project; see www.mkdocs.org for details
-│
-├── models             <- Trained and serialized models, model predictions, or model summaries
-│
-├── notebooks          <- Jupyter notebooks. Naming convention is a number (for ordering),
-│                         the creator's initials, and a short `-` delimited description, e.g.
-│                         `1.0-jqp-initial-data-exploration`.
-│
-├── pyproject.toml     <- Project configuration file with package metadata for 
-│                         cc_project and configuration for tools like black
-│
-├── references         <- Data dictionaries, manuals, and all other explanatory materials.
-│
-├── reports            <- Generated analysis as HTML, PDF, LaTeX, etc.
-│   └── figures        <- Generated graphics and figures to be used in reporting
-│
-├── requirements.txt   <- The requirements file for reproducing the analysis environment, e.g.
-│                         generated with `pip freeze > requirements.txt`
-│
-├── setup.cfg          <- Configuration file for flake8
-│
-└── cc_project   <- Source code for use in this project.
-    │
-    ├── __init__.py             <- Makes cc_project a Python module
-    │
-    ├── config.py               <- Store useful variables and configuration
-    │
-    ├── dataset.py              <- Scripts to download or generate data
-    │
-    ├── features.py             <- Code to create features for modeling
-    │
-    ├── modeling                
-    │   ├── __init__.py 
-    │   ├── predict.py          <- Code to run model inference with trained models          
-    │   └── train.py            <- Code to train models
-    │
-    └── plots.py                <- Code to create visualizations
-```
+│   ├── images
+│   │   └── metadata.csv.dvc
+│   └── test
+│       └── metadata.csv.dvc
+├── docs
+│   ├── diagrams.excalidraw
+│   ├── pharmaceutical-vial-dataset.md
+│   ├── project-architecture.png
+│   ├── training-deploy.excalidraw
+│   └── training-deploy.png
+├── infra
+│   ├── azure
+│   │   ├── app.yaml
+│   │   └── Dockerfile
+│   └── digitalocean
+│       └── app.yaml
+├── Makefile
+├── models
+├── notebooks
+│   ├── 01_training.ipynb
+│   ├── 02_deployment.ipynb
+│   └── requirements.txt
+├── pyproject.toml
+├── README.md
+├── references
+├── reports
+│   └── figures
+├── requirements.txt
+├── setup.cfg
+├── src
+│   ├── config
+│   │   ├── constants.py
+│   │   ├── __init__.py
+│   │   └── paths.py
+│   ├── deployment
+│   │   ├── drift.py
+│   │   ├── __init__.py
+│   │   ├── promote_and_export.py
+│   │   └── serve.py
+│   ├── README.md
+│   ├── setup
+│   │   ├── clean_artifacts.py
+│   │   ├── __init__.py
+│   │   ├── mlflow_setup.py
+│   │   └── setup_files.py
+│   └── training
+│       ├── drift_baseline.py
+│       ├── evaluate.py
+│       ├── __init__.py
+│       ├── load_dataset.py
+│       ├── logging_wrapper.py
+│       ├── model_training.py
+│       ├── preprocessing.py
+│       ├── read_data.py
+│       ├── run_training.py
+│       ├── training_helpers.py
+│       └── tuning.py
+└── tests
+    ├── __init__.py
+    ├── test_api.py
+    ├── test_data.py
+    ├── test_drift.py
+    └── test_promotion.py
 
---------
+```
