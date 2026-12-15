@@ -5,10 +5,18 @@
 package main
 
 import (
+	"context"
 	"dagger/pipeline/internal/dagger"
 	"dagger/pipeline/internal/helpers"
 	"strconv"
 )
+
+// pythonImage const will be the base image for every container in this pipeline
+// Will probably change it to python 3.13 because it looks like that is what Lasses validator needs.
+const pythonImage = "python:3.13-slim"
+
+// servingPort is for FastAPI pulic port.
+const servingPort = 5001
 
 type Pipeline struct {
 	// The project source directory
@@ -20,7 +28,7 @@ type Pipeline struct {
 func New(
 	// The project source directory
 	// +defaultPath="/"
-	// +ignore=["*","!notebooks/requirements.txt", "!notebooks/src/**", "**/__pycache__"]
+	// +ignore=["*","!notebooks/requirements.txt", "!src/**", "!scripts/**"]
 	source *dagger.Directory,
 ) *Pipeline {
 	return &Pipeline{Source: source}
@@ -29,13 +37,13 @@ func New(
 // Environment returs a Python container with the projects dependencies installed
 func (m *Pipeline) Environment() *dagger.Container {
 	return dag.Container().
-		From("python:3.14-slim").
+		From(pythonImage).
 		WithMountedCache("/root/.cache/pip", dag.CacheVolume("pip-cache")).
 		WithWorkdir("/app").
 		WithFile("/app/notebooks/requirements.txt", m.Source.File("notebooks/requirements.txt")).
 		WithExec([]string{"pip", "install", "-r", "notebooks/requirements.txt"}).
 		WithDirectory("/app", m.Source).
-		WithEnvVariable("PYTHONPATH", "/app/notebooks/src")
+		WithEnvVariable("PYTHONPATH", "/app/src")
 
 }
 
@@ -84,7 +92,7 @@ func (m *Pipeline) Validate(
 		WithExec([]string{"python", "-c", validateMetrics, strconv.FormatFloat(minMacroF1, 'f', -1, 64)})
 }
 
-// Below function exports artifacts from Train to repo so it doesn't just exist in the container
+// Artifacts exports artifacts from Train to repo so it doesn't just exist in the container
 func (m *Pipeline) Artifacts(
 	// Number of training epochs
 	// +default=10
@@ -96,7 +104,15 @@ func (m *Pipeline) Artifacts(
 	return m.Validate(epochs, minMacroF1).Directory("/app/artifacts")
 }
 
-// returns the exported serving model
+// promote returns the container after deloyment has run
+// the best model is promoted and exported to /app/models/model
+func (m *Pipeline) promote(epochs int, minMacroF1 float64,
+) *dagger.Container {
+	return m.Validate(epochs, minMacroF1).
+		WithExec([]string{"python", "scripts/deployment_cli.py", "deploy"})
+}
+
+// Deploy returns the exported serving model
 func (m *Pipeline) Deploy(
 	// Number of training epochs
 	// +default=10
@@ -105,7 +121,49 @@ func (m *Pipeline) Deploy(
 	// +default=0.8
 	minMacroF1 float64,
 ) *dagger.Directory {
-	return m.Validate(epochs, minMacroF1).
-		WithExec([]string{"python", "notebooks/src/deployment_cli.py", "deploy"}).
-		Directory("/app/models/model")
+	return m.promote(epochs, minMacroF1).Directory("/app/models/model")
+}
+
+// Image return the serving container, the exported model, the drift baseline
+// and the serving code with FastAPI listing on port 5001
+func (m *Pipeline) Image(
+	//number of training epochs
+	// +default=10
+	epochs int,
+	// minimum required macro F1 score
+	// +default=0.8
+	minMacroF1 float64,
+) *dagger.Container {
+	promoted := m.promote(epochs, minMacroF1)
+
+	return m.Environment().
+		WithDirectory("/app/models/model", promoted.Directory("/app/models/model")).
+		WithFile("/app/artifacts/drift_baseline_stats.json", promoted.File("/app/artifacts/drift_baseline_stats.json")).
+		WithExposedPort(servingPort).
+		WithDefaultArgs([]string{"python", "scripts/deployment_cli.py", "serve"})
+}
+
+// Publish builds the serving image and pushes it to a container registry
+// it also returns the published image reference
+func (m *Pipeline) Publish(
+	ctx context.Context,
+	// Full image address
+	address string,
+	// Registry username
+	username string,
+	// Registry password or token
+	password *dagger.Secret,
+	// Registry host
+	// +default="ghcr.io"
+	registry string,
+	// Number of default training epochs
+	// +default=10
+	epochs int,
+	// Minimum required macro F1 score
+	// +default=0.8
+	minMacroF1 float64,
+) (string, error) {
+	return m.Image(epochs, minMacroF1).
+		WithRegistryAuth(registry, username, password).
+		Publish(ctx, address)
 }
