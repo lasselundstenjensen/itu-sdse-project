@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir -r notebooks/requirements.txt -r models/model/req
 COPY src/ src/
 COPY models/model/ models/model/
 COPY artifacts/version.json artifacts/version.json
+COPY artifacts/drift_baseline_stats.json artifacts/drift_baseline_stats.json
 
 EXPOSE 5001
 

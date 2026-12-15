@@ -9,3 +9,4 @@ data/
 mlflow-state/
 artifacts/*
 !artifacts/version.json
+!artifacts/drift_baseline_stats.json
