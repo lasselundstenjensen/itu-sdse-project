@@ -20,7 +20,7 @@ type Pipeline struct {
 func New(
 	// The project source directory
 	// +defaultPath="/"
-	// +ignore=["*","!notebooks/requirements.txt", "!notebooks/src/**", "**/__pycache__"]
+	// +ignore=["*","!notebooks/requirements.txt", "!src/**", "**/__pycache__"]
 	source *dagger.Directory,
 ) *Pipeline {
 	return &Pipeline{Source: source}
@@ -35,7 +35,7 @@ func (m *Pipeline) Environment() *dagger.Container {
 		WithFile("/app/notebooks/requirements.txt", m.Source.File("notebooks/requirements.txt")).
 		WithExec([]string{"pip", "install", "-r", "notebooks/requirements.txt"}).
 		WithDirectory("/app", m.Source).
-		WithEnvVariable("PYTHONPATH", "/app/notebooks/src")
+		WithEnvVariable("PYTHONPATH", "/app/src")
 
 }
 
