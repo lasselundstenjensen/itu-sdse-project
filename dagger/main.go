@@ -28,7 +28,7 @@ type Pipeline struct {
 func New(
 	// The project source directory
 	// +defaultPath="/"
-	// +ignore=["*","!notebooks/requirements.txt", "!notebooks/src/**", "**/__pycache__"]
+	// +ignore=["*","!notebooks/requirements.txt", "!src/**", "!scripts/**"]
 	source *dagger.Directory,
 ) *Pipeline {
 	return &Pipeline{Source: source}
@@ -43,7 +43,7 @@ func (m *Pipeline) Environment() *dagger.Container {
 		WithFile("/app/notebooks/requirements.txt", m.Source.File("notebooks/requirements.txt")).
 		WithExec([]string{"pip", "install", "-r", "notebooks/requirements.txt"}).
 		WithDirectory("/app", m.Source).
-		WithEnvVariable("PYTHONPATH", "/app/notebooks/src")
+		WithEnvVariable("PYTHONPATH", "/app/src")
 
 }
 
@@ -109,7 +109,7 @@ func (m *Pipeline) Artifacts(
 func (m *Pipeline) promote(epochs int, minMacroF1 float64,
 ) *dagger.Container {
 	return m.Validate(epochs, minMacroF1).
-		WithExec([]string{"python", "notebooks/src/deployment_cli.py", "deploy"})
+		WithExec([]string{"python", "scripts/deployment_cli.py", "deploy"})
 }
 
 // Deploy returns the exported serving model
@@ -140,7 +140,7 @@ func (m *Pipeline) Image(
 		WithDirectory("/app/models/model", promoted.Directory("/app/models/model")).
 		WithFile("/app/artifacts/drift_baseline_stats.json", promoted.File("/app/artifacts/drift_baseline_stats.json")).
 		WithExposedPort(servingPort).
-		WithDefaultArgs([]string{"python", "notebooks/src/deployment_cli.py", "serve"})
+		WithDefaultArgs([]string{"python", "scripts/deployment_cli.py", "serve"})
 }
 
 // Publish builds the serving image and pushes it to a container registry
