@@ -1,0 +1,20 @@
+FROM python:3.13-slim
+
+WORKDIR /app
+
+ENV PYTHONPATH=/app/src
+
+COPY notebooks/requirements.txt notebooks/requirements.txt
+COPY models/model/requirements.txt models/model/requirements.txt
+
+RUN pip install --no-cache-dir torch==2.15.0+cpu torchvision==0.29.2+cpu --index-url https://download.pytorch.org/whl/cpu
+
+RUN pip install --no-cache-dir -r notebooks/requirements.txt -r models/model/requirements.txt
+
+COPY src/ src/
+COPY models/model/ models/model/
+COPY artifacts/version.json artifacts/version.json
+
+EXPOSE 5001
+
+CMD ["python", "-m", "uvicorn", "ccds.serving.app:app", "--host", "0.0.0.0", "--port", "5001"]
