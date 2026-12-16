@@ -64,9 +64,21 @@ jobs:
             export
             --path=./exported-model
 
-      - name: Upload exported model
+      - name: Upload MLflow Model
         uses: actions/upload-artifact@v4
         with:
           name: vial-classifier-model
-          path: ./exported-model
+          path: ./exported-model/mlflow/
           if-no-files-found: error
+
+      - name: Upload Validator Model
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: model
+          path: ./exported-model/validator/model.pkl
+          if-no-files-found: error
+
+      - name: Run Professor Model Validator
+        uses: lasselundstenjensen/itu-sdse-project-model-validator@main
+        with:
+          artifact_name: model
