@@ -112,7 +112,7 @@ func (m *Pipeline) promote(epochs int, minMacroF1 float64,
 		WithExec([]string{"python", "scripts/deployment_cli.py", "deploy"})
 }
 
-// Deploy returns the exported serving model
+// Deploy returns the validated MLflow model and validator pickle.
 func (m *Pipeline) Deploy(
 	// Number of training epochs
 	// +default=10
@@ -121,7 +121,18 @@ func (m *Pipeline) Deploy(
 	// +default=0.8
 	minMacroF1 float64,
 ) *dagger.Directory {
-	return m.promote(epochs, minMacroF1).Directory("/app/models/model")
+
+	promoted := m.promote(epochs, minMacroF1)
+
+	return dag.Directory().
+		WithDirectory(
+			"mlflow",
+			promoted.Directory("/app/models/model"),
+		).
+		WithFile(
+			"validator/model.pkl",
+			promoted.File("/app/artifacts/model.pkl"),
+		)
 }
 
 // Image return the serving container, the exported model, the drift baseline
