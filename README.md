@@ -24,25 +24,82 @@ To train the model locally, follow these steps:
 
 ## FILE STRUCTURE
 ```
+itu-sdse-project/
 ├── az_setup.md
 ├── ci
-│ 
+│   ├── dagger.gen.go
+│   ├── dagger.json
+│   ├── go.mod
+│   ├── go.sum
+│   ├── internal
+│   │   └── dagger
+│   │       └── dagger.gen.go
+│   ├── LICENSE
+│   ├── main.go
+│   └── README.md
 ├── data
+│   ├── images
+│   │   └── metadata.csv.dvc
+│   └── test
+│       └── metadata.csv.dvc
 ├── docs
+│   ├── diagrams.excalidraw
+│   ├── pharmaceutical-vial-dataset.md
+│   ├── project-architecture.png
+│   ├── training-deploy.excalidraw
+│   └── training-deploy.png
 ├── infra
+│   ├── azure
+│   │   ├── app.yaml
+│   │   └── Dockerfile
+│   └── digitalocean
+│       └── app.yaml
 ├── Makefile
 ├── models
 ├── notebooks
+│   ├── 01_training.ipynb
+│   ├── 02_deployment.ipynb
+│   └── requirements.txt
 ├── pyproject.toml
 ├── README.md
 ├── references
 ├── reports
-│   
+│   └── figures
 ├── requirements.txt
 ├── setup.cfg
 ├── src
-│      
+│   ├── config
+│   │   ├── constants.py
+│   │   ├── __init__.py
+│   │   └── paths.py
+│   ├── deployment
+│   │   ├── drift.py
+│   │   ├── __init__.py
+│   │   ├── promote_and_export.py
+│   │   └── serve.py
+│   ├── README.md
+│   ├── setup
+│   │   ├── clean_artifacts.py
+│   │   ├── __init__.py
+│   │   ├── mlflow_setup.py
+│   │   └── setup_files.py
+│   └── training
+│       ├── drift_baseline.py
+│       ├── evaluate.py
+│       ├── __init__.py
+│       ├── load_dataset.py
+│       ├── logging_wrapper.py
+│       ├── model_training.py
+│       ├── preprocessing.py
+│       ├── read_data.py
+│       ├── run_training.py
+│       ├── training_helpers.py
+│       └── tuning.py
 └── tests
-    
+    ├── __init__.py
+    ├── test_api.py
+    ├── test_data.py
+    ├── test_drift.py
+    └── test_promotion.py
 
 ```
