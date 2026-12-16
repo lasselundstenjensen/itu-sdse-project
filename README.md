@@ -26,7 +26,7 @@ To train the model locally, follow these steps:
 ```
 itu-sdse-project/
 ├── az_setup.md
-├── ci
+├── ci                               # Contains the Dagger pipeline (main.go) as well as many other automatically generated files
 │   ├── dagger.gen.go
 │   ├── dagger.json
 │   ├── go.mod
@@ -37,7 +37,7 @@ itu-sdse-project/
 │   ├── LICENSE
 │   ├── main.go
 │   └── README.md
-├── data
+├── data                            # Contains the dvc metadata for the image data
 │   ├── images
 │   │   └── metadata.csv.dvc
 │   └── test
@@ -48,7 +48,7 @@ itu-sdse-project/
 │   ├── project-architecture.png
 │   ├── training-deploy.excalidraw
 │   └── training-deploy.png
-├── infra
+├── infra                           # Contains information about digitalocean and azure
 │   ├── azure
 │   │   ├── app.yaml
 │   │   └── Dockerfile
@@ -56,18 +56,18 @@ itu-sdse-project/
 │       └── app.yaml
 ├── Makefile
 ├── models
-├── notebooks
+├── notebooks                       # Contains the unchanged notebooks
 │   ├── 01_training.ipynb
 │   ├── 02_deployment.ipynb
 │   └── requirements.txt
 ├── pyproject.toml
-├── README.md
+├── README.md                       # You are currently reading me
 ├── references
 ├── reports
 │   └── figures
 ├── requirements.txt
 ├── setup.cfg
-├── src
+├── src                             # Contains all the code to be run in the dagger workflow (except testing)
 │   ├── config
 │   │   ├── constants.py
 │   │   ├── __init__.py
@@ -95,7 +95,7 @@ itu-sdse-project/
 │       ├── run_training.py
 │       ├── training_helpers.py
 │       └── tuning.py
-└── tests
+└── tests                             # Contains the code for testing
     ├── __init__.py
     ├── test_api.py
     ├── test_data.py
