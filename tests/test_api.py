@@ -1,61 +1,74 @@
 import json
-from pathlib import Path
+from datetime import datetime, timezone
 
-import mlflow
-import mlflow.pyfunc
-import pandas as pd
-from mlflow.tracking import MlflowClient
+import pytest
+from fastapi.testclient import TestClient
 
-from src.deployment import promote_and_export
+from src.deployment import serve
 
 
-class DummyVialModel(mlflow.pyfunc.PythonModel):
-    def predict(self, context, model_input):
-        return [0] * len(model_input)
+@pytest.fixture
+def client(monkeypatch):
+    # serve.py normally starts the real scoring server when the app starts.
+    # This variable tells it to skip that, we only test the endpoints here
+    monkeypatch.setenv("SKIP_SCORING_SERVER", "1")
+    with TestClient(serve.app) as c:
+        yield c
 
 
-def _log_dummy_run(experiment_id: str, test_f1: float) -> str:
-    with mlflow.start_run(experiment_id=experiment_id) as run:
-        mlflow.log_metric("test_f1_score", test_f1)
-        mlflow.log_param("optimal_threshold", 0.5)
-        mlflow.pyfunc.log_model(
-            artifact_path="model_pyfunc",
-            python_model=DummyVialModel(),
-            input_example=pd.DataFrame({"instances": ["dGVzdA=="]}),
-        )
-        return run.info.run_id
+def test_health_is_loading_without_scoring_server(client):
+    # nothing is running on the scoring port, so health should say loading
+    r = client.get("/health")
+    assert r.status_code == 503
+    assert r.json() == {"status": "loading"}
 
 
-def test_register_promote_and_export(tmp_path, monkeypatch):
-    tracking_uri = f"sqlite:///{tmp_path}/mlflow.db"
-    artifact_loc = str(tmp_path / "mlruns")
-    export_dir = tmp_path / "models" / "model"
+def test_version_unknown_without_version_file(client, monkeypatch, tmp_path):
+    # point the model folder to an empty temp folder
+    monkeypatch.setattr(serve, "MODEL_PATH", str(tmp_path))
+    r = client.get("/version")
+    assert r.status_code == 200
+    assert r.json() == {"model_version": "unknown", "trained_at": None}
 
-    monkeypatch.setattr(promote_and_export, "mlflow_tracking_uri", tracking_uri)
-    monkeypatch.setattr(promote_and_export, "mlflow_artifact_location", artifact_loc)
-    monkeypatch.setattr(promote_and_export, "mlflow_state_dir", str(tmp_path))
-    monkeypatch.setattr(promote_and_export, "experiment_name", "test_vial_exp")
-    monkeypatch.setattr(promote_and_export, "model_name", "test_cnn_model")
 
-    mlflow.set_tracking_uri(tracking_uri)
-    exp_id = mlflow.create_experiment("test_vial_exp", artifact_location=artifact_loc)
-    client = MlflowClient(tracking_uri=tracking_uri)
+def test_version_reads_version_file(client, monkeypatch, tmp_path):
+    # write a fake version.json in the temp folder and see if it gets returned
+    info = {"model_version": "2", "trained_at": "2026-12-16T10:00:00+00:00"}
+    (tmp_path / "version.json").write_text(json.dumps(info))
+    monkeypatch.setattr(serve, "MODEL_PATH", str(tmp_path))
+    r = client.get("/version")
+    assert r.status_code == 200
+    assert r.json() == info
 
-    # 1. First run (F1 = 0.80) should become Production v1
-    _log_dummy_run(exp_id, test_f1=0.80)
-    run_1 = promote_and_export.get_best_training_run()
-    v1 = promote_and_export.register_and_promote(client, run_1)
-    assert v1 == "1"
 
-    # 2. Second run (F1 = 0.91) should outperform v1 and become Production v2
-    _log_dummy_run(exp_id, test_f1=0.91)
-    run_2 = promote_and_export.get_best_training_run()
-    v2 = promote_and_export.register_and_promote(client, run_2)
-    assert v2 == "2"
+def test_drift_without_logs(client, monkeypatch, tmp_path):
+    # point the log and baseline to files that don't exist
+    monkeypatch.setattr(serve, "inference_log_path", str(tmp_path / "no_log.json"))
+    monkeypatch.setattr(serve, "drift_baseline_stats_path", str(tmp_path / "no_baseline.json"))
+    r = client.get("/drift")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["overall_drift_detected"] is False
+    assert body["num_samples"] == 0
+    assert body["error"] == "No logs found"
 
-    # 3. Export should create models/model/ with MLmodel and version.json
-    out_path = promote_and_export.export_model(client, export_dir=export_dir)
-    assert (out_path / "MLmodel").exists()
-    version_data = json.loads((out_path / "version.json").read_text())
-    assert version_data["model_version"] == "2"
-    assert version_data["trained_at"] is not None
+
+def test_drift_counts_logged_requests(client, monkeypatch, tmp_path):
+    # 3 fake requests in the log, there is no baseline so it can only count them.
+    # The drift logic itself is tested in test_drift.py
+    now = datetime.now(timezone.utc).isoformat()
+    logs = [{"timestamp": now, "prediction": 1, "confidence": 0.9} for _ in range(3)]
+    log_file = tmp_path / "inference_log.json"
+    log_file.write_text(json.dumps(logs))
+    monkeypatch.setattr(serve, "inference_log_path", str(log_file))
+    monkeypatch.setattr(serve, "drift_baseline_stats_path", str(tmp_path / "no_baseline.json"))
+    r = client.get("/drift")
+    assert r.status_code == 200
+    assert r.json()["num_samples"] == 3
+
+
+def test_infer_returns_502_without_scoring_server(client):
+    # /infer forwards to the scoring server, with none running it should fail with 502
+    r = client.post("/infer", json={"instances": []})
+    assert r.status_code == 502
+    assert r.json()["status"] == "error"
