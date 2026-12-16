@@ -5,15 +5,29 @@ on:
     branches: [main, test-dagger]
     paths:
       # - "dagger/**"
-      # - "notebooks/**"
-      # - ".github/workflows/vial-classifier.yml"
+      # - "src/**"
+      # - "scripts/**"
+      # - "notebooks/requirements.txt"
+      # - ".github/workflows/**"
+
   pull_request:
     paths:
       # - "dagger/**"
-      # - "notebooks/**"
-      # - ".github/workflows/vial-classifier.yml"
+      # - "src/**"
+      # - "scripts/**"
+      # - "notebooks/requirements.txt"
+      # - ".github/workflows/**"
+
   workflow_dispatch:
     inputs:
+      operation:
+        description: "Manual operation"
+        required: true
+        default: export-model
+        type: choice
+        options:
+          - export-model
+          - publish-image
       epochs:
         description: "Number of training epochs"
         required: false
@@ -24,6 +38,15 @@ on:
         required: false
         default: "0.8"
         type: string
+      image_tag:
+        description: "Image tag (used for publish-image)"
+        required: false
+        default: latest
+        type: string
+      model_run_id:
+        description: "Run ID of the export-model workflow run to promote"
+        required: false
+        type: string
 
 jobs:
   validate:
@@ -33,6 +56,12 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Run Dagger validation
         uses: dagger/dagger-for-github@v8.4.1
@@ -46,11 +75,21 @@ jobs:
 
   export-model:
     name: Train, validate, and export model
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: >-
+      ${{
+        github.event_name == 'workflow_dispatch' &&
+        inputs.operation == 'export-model'
+      }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Run Dagger deployment pipeline
         uses: dagger/dagger-for-github@v8.4.1
@@ -59,14 +98,83 @@ jobs:
           module: "./dagger"
           call: >-
             deploy
-            --epochs=${{ inputs.epochs || '10' }}
-            --min-macro-f1=${{ inputs.min_macro_f1 || '0.8' }}
+            --epochs=${{ inputs.epochs }}
+            --min-macro-f1=${{ inputs.min_macro_f1 }}
             export
             --path=./exported-model
 
       - name: Upload exported model
         uses: actions/upload-artifact@v4
         with:
-          name: vial-classifier-model
+          name: vial-classifier-model-${{ github.run_id }}
           path: ./exported-model
           if-no-files-found: error
+
+  publish-image:
+    name: Download model and publish serving image
+    if: >-
+      ${{
+        github.event_name == 'workflow_dispatch' &&
+        inputs.operation == 'publish-image'
+      }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Check model run ID
+        env:
+          MODEL_RUN_ID: ${{ inputs.model_run_id }}
+        shell: bash
+        run: |
+          if [[ -z "$MODEL_RUN_ID" ]]; then
+            echo "Provide model_run_id: the run ID of the export-model workflow run."
+            exit 1
+          fi
+
+      - name: Download exported model
+        uses: actions/download-artifact@v4
+        with:
+          name: vial-classifier-model-${{ inputs.model_run_id }}
+          run-id: ${{ inputs.model_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./exported-model
+
+      - name: Prepare image address
+        id: image
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "Invalid image tag"
+            exit 1
+          fi
+
+          repository="${GITHUB_REPOSITORY,,}"
+          echo "address=ghcr.io/${repository}:${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish with Dagger
+        uses: dagger/dagger-for-github@v8.4.1
+        env:
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          version: "latest"
+          module: "./dagger"
+          call: >-
+            publish
+            --model-dir=./exported-model
+            --address=${{ steps.image.outputs.address }}
+            --username=${{ github.actor }}
+            --password=env:REGISTRY_PASSWORD
+            --registry=ghcr.io
