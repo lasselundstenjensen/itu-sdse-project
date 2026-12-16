@@ -2,7 +2,7 @@ name: Scheduled Drift Check & Auto-Retrain
 
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 jobs:
@@ -19,7 +19,7 @@ jobs:
           DRIFT=$(echo "${RESPONSE}" | python3 -c "import sys, json; print(json.load(sys.stdin).get('overall_drift_detected', False))")
 
           if [ "${DRIFT}" = "True" ]; then
-            echo "Drift detected! Triggering ci-cd.yml retrain & redeploy pipeline..."
+            echo "Drift detected! Triggering ci-cd.yaml retrain & redeploy pipeline..."
             gh workflow run ci-cd.yaml --repo "${{ github.repository }}"
           else
             echo "No drift detected."
