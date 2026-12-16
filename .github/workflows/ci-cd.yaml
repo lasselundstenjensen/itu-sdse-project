@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       
       - name: Install Dagger CLI
         uses: dagger/dagger-for-github@v8.4.1
@@ -26,13 +26,13 @@ jobs:
         run: dagger -m ./ci call train-and-export --src=. export --path=./dist
 
       - name: Upload trained model artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: model-artifact
           path: dist/
 
       - name: Upload pyfunc model for validator
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: model
           path: dist/models/model/
@@ -43,7 +43,7 @@ jobs:
     steps:
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Validate exported pyfunc model
         uses: lasselundstenjensen/itu-sdse-project-model-validator@main
@@ -59,10 +59,10 @@ jobs:
       packages: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Download validated model & drift baseline
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: model-artifact
           path: .
