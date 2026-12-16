@@ -1,0 +1,72 @@
+name: Vial Classifier
+
+on:
+  push:
+    branches: [main, test-dagger]
+    paths:
+      # - "dagger/**"
+      # - "notebooks/**"
+      # - ".github/workflows/vial-classifier.yml"
+  pull_request:
+    paths:
+      # - "dagger/**"
+      # - "notebooks/**"
+      # - ".github/workflows/vial-classifier.yml"
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: "Number of training epochs"
+        required: false
+        default: "10"
+        type: string
+      min_macro_f1:
+        description: "Minimum required macro F1"
+        required: false
+        default: "0.8"
+        type: string
+
+jobs:
+  validate:
+    name: Train and validate
+    if: ${{ github.event_name != 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Run Dagger validation
+        uses: dagger/dagger-for-github@v8.4.1
+        with:
+          version: "latest"
+          module: "./dagger"
+          call: >-
+            validate
+            --epochs=10
+            --min-macro-f1=0.8
+
+  export-model:
+    name: Train, validate, and export model
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run Dagger deployment pipeline
+        uses: dagger/dagger-for-github@v8.4.1
+        with:
+          version: "latest"
+          module: "./dagger"
+          call: >-
+            deploy
+            --epochs=${{ inputs.epochs || '10' }}
+            --min-macro-f1=${{ inputs.min_macro_f1 || '0.8' }}
+            export
+            --path=./exported-model
+
+      - name: Upload exported model
+        uses: actions/upload-artifact@v4
+        with:
+          name: vial-classifier-model
+          path: ./exported-model
+          if-no-files-found: error
