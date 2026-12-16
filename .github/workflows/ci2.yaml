@@ -173,7 +173,7 @@ jobs:
           module: "./dagger"
           call: >-
             publish
-            --model-dir=./exported-model
+            --model=./exported-model
             --address=${{ steps.image.outputs.address }}
             --username=${{ github.actor }}
             --password=env:REGISTRY_PASSWORD
