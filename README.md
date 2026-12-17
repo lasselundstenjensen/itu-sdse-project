@@ -229,7 +229,7 @@ Inside the container, FastAPI listens on port 5001 and forwards predictions to a
 | Endpoint | Method | Description |
 |---|---|---|
 | `/health` | GET | `\{"status": "ok"\}` when the model is loaded (`503` while loading). Used by Azure's startup and liveness probes |
-| `/invocations` | POST | Prediction for a raw image (`Content-Type: image/jpeg`) or JSON `\{"instances": [}\mathbf{\lt}\textbf{base64 image}\mathbf{\gt}\textbf{, ...]\}` |
+| `/invocations` | POST | Prediction for a raw image (`Content-Type: image/jpeg`) or JSON `{"instances": [<base64 image>, ...]}`|
 | `/infer` | POST | Alias of `/invocations` |
 | `/version` | GET | Model version and training time of the served model |
 | `/drift` | GET | Drift report over the logged requests of the last `days` days (default 7) |
@@ -254,8 +254,8 @@ Every prediction is logged by `SimpleLoggingWrapper` to `artifacts/inference_log
 
 ## Data, artifacts and versioning
 
-- **Data:** the two `metadata.csv` files are versioned with DVC (`data/}\mathbf{\ast}\mathbf{\ast}\textbf{/}\mathbf{\ast}\textbf{.dvc`). The images themselves are downloaded from the course's public object store by `vial_classifier.dataset`, and are gitignored.
-- **Generated files** (`artifacts/`, `mlflow-state/`, `models/}\mathbf{\ast`, downloaded images) are never committed (`.gitignore`) and never copied into the Docker image (`.dockerignore`).
+- **Data:** the two `metadata.csv` files are versioned with DVC `data/**/*.dvc`. The images themselves are downloaded from the course's public object store by `vial_classifier.dataset`, and are gitignored.
+- **Generated files** (`artifacts/`, `mlflow-state/`, `models/*`, downloaded images) are never committed (`.gitignore`) and never copied into the Docker image (`.dockerignore`).
 - **Model artifacts** are produced by the workflow and stored as GitHub Actions artifacts; the serving image is stored in GHCR, tagged with the commit SHA.
 - **Dependencies** are pinned in `pyproject.toml` to the versions given by the course, so every machine trains the same model.
 - **Git workflow:** `main` is protected and only changes through pull requests with one approval. Each step was developed on a short-lived branch (`feat/…`, `fix/…`, `ci/…`, `test/…`, `docs/…`) with small commits following the semantic commit format `type(scope): description`. We worked together on each step, with the responsible person committing and others listed as co-authors.
