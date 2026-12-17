@@ -3,20 +3,8 @@ name: Vial Classifier
 on:
   push:
     branches: [main, test-dagger]
-    paths:
-      # - "dagger/**"
-      # - "src/**"
-      # - "scripts/**"
-      # - "notebooks/requirements.txt"
-      # - ".github/workflows/**"
 
   pull_request:
-    paths:
-      # - "dagger/**"
-      # - "src/**"
-      # - "scripts/**"
-      # - "notebooks/requirements.txt"
-      # - ".github/workflows/**"
 
   workflow_dispatch:
     inputs:
@@ -67,7 +55,7 @@ jobs:
 
   validate:
     name: Train and validate
-    if: ${{ github.event_name != 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/test-dagger') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -93,8 +81,8 @@ jobs:
     name: Train, validate, and export model
     if: >-
       ${{
-        github.event_name == 'workflow_dispatch' &&
-        inputs.operation == 'export-model'
+        (github.event_name == 'workflow_dispatch' && inputs.operation == 'export-model') ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main')
       }}
     runs-on: ubuntu-latest
     steps:
@@ -114,8 +102,8 @@ jobs:
           module: "./dagger"
           call: >-
             deploy
-            --epochs=${{ inputs.epochs }}
-            --min-macro-f1=${{ inputs.min_macro_f1 }}
+            --epochs=${{ inputs.epochs || '10' }}
+            --min-macro-f1=${{ inputs.min_macro_f1 || '0.8' }}
             export
             --path=./exported-model
       
