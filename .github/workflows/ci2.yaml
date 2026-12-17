@@ -102,6 +102,18 @@ jobs:
             --min-macro-f1=${{ inputs.min_macro_f1 }}
             export
             --path=./exported-model
+      
+      - name: Upload model for professor validator
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: model
+          path: ./exported-model/validator/model.pkl
+          if-no-files-found: error
+
+      - name: Run Professor Model Validator
+        uses: lasselundstenjensen/itu-sdse-project-model-validator@main
+        with:
+          artifact_name: model
 
       - name: Upload exported model
         uses: actions/upload-artifact@v4
