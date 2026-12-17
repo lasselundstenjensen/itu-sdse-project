@@ -218,7 +218,7 @@ Finally the exported model and the training artifacts are copied back to the hos
 The deploy job:
 
 1. downloads the `model-serving` artifact into `models/model`
-2. builds `docker/Dockerfile.model-serve` and pushes it to `ghcr.io/smjaitu/model-serve:}\mathbf{\lt}\textbf{commit-sha}\mathbf{\gt` (the tag is the commit SHA, so every image can be traced back to its code)
+2. builds `docker/Dockerfile.model-serve` and pushes it to `ghcr.io/smjaitu/model-serve:<commit-sha>` (the tag is the commit SHA, so every image can be traced back to its code)
 3. logs in to Azure with a service principal (secret `AZURE_CREDENTIALS`) and runs `az containerapp update -{}-image ...`
 4. smoke tests the live `/health` and prints `/version`
 
