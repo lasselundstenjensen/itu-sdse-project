@@ -132,49 +132,38 @@ func (m *Pipeline) Deploy(
 		WithFile(
 			"validator/model.pkl",
 			promoted.File("/app/artifacts/model.pkl"),
+		).
+		WithFile(
+			"drift_baseline_stats.json",
+			promoted.File("/app/artifacts/drift_baseline_stats.json"),
 		)
+
 }
 
-// Image return the serving container, the exported model, the drift baseline
-// and the serving code with FastAPI listing on port 5001
-func (m *Pipeline) Image(
-	//number of training epochs
-	// +default=10
-	epochs int,
-	// minimum required macro F1 score
-	// +default=0.8
-	minMacroF1 float64,
-) *dagger.Container {
-	promoted := m.promote(epochs, minMacroF1)
-
+// Image returns a serving container using the supplied deployment bundle.
+func (m *Pipeline) Image(model *dagger.Directory) *dagger.Container {
 	return m.Environment().
-		WithDirectory("/app/models/model", promoted.Directory("/app/models/model")).
-		WithFile("/app/artifacts/drift_baseline_stats.json", promoted.File("/app/artifacts/drift_baseline_stats.json")).
+		WithDirectory("/app/models/model", model.Directory("mlflow")).
+		WithFile(
+			"/app/artifacts/drift_baseline_stats.json",
+			model.File("drift_baseline_stats.json"),
+		).
 		WithExposedPort(servingPort).
 		WithDefaultArgs([]string{"python", "scripts/deployment_cli.py", "serve"})
 }
 
-// Publish builds the serving image and pushes it to a container registry
-// it also returns the published image reference
+// Publish builds the serving image from the supplied deployment bundle
+// and pushes it to a container registry.
 func (m *Pipeline) Publish(
 	ctx context.Context,
-	// Full image address
+	model *dagger.Directory,
 	address string,
-	// Registry username
 	username string,
-	// Registry password or token
 	password *dagger.Secret,
-	// Registry host
 	// +default="ghcr.io"
 	registry string,
-	// Number of default training epochs
-	// +default=10
-	epochs int,
-	// Minimum required macro F1 score
-	// +default=0.8
-	minMacroF1 float64,
 ) (string, error) {
-	return m.Image(epochs, minMacroF1).
+	return m.Image(model).
 		WithRegistryAuth(registry, username, password).
 		Publish(ctx, address)
 }
