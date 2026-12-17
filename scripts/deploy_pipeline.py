@@ -2,22 +2,22 @@ from mlflow import mlflow
 from mlflow.tracking import MlflowClient
 import json
 
-from classifier_deployment.config02 import (
+from src.classifier_deployment.config02 import (
     Experiment_Config,
     Deployment_Paths,
 )
 
-from classifier_deployment.mlflow_setup import setup_mlflow_tracking
+from src.classifier_deployment.mlflow_setup import setup_mlflow_tracking
 
-from classifier_deployment.pipeline.model_selection import get_best_run
+from src.classifier_deployment.pipeline.model_selection import get_best_run
 
-from classifier_deployment.pipeline.model_registry import (get_production_model, get_production_score, compare_models)
+from src.classifier_deployment.pipeline.model_registry import (get_production_model, get_production_score, compare_models)
 
-from classifier_deployment.pipeline.model_promotion import (wait_for_deployment, find_or_register_model, stage_model,promote_model)
+from src.classifier_deployment.pipeline.model_promotion import (wait_for_deployment, find_or_register_model, stage_model,promote_model)
 
-from classifier_deployment.pipeline.model_export import (resolve_model_uri,export_model,create_version_info)
+from src.classifier_deployment.pipeline.model_export import (resolve_model_uri,export_model,create_version_info)
 
-from classifier_deployment.monitoring.drift import (run_drift_detection,load_inference_logs,load_baseline_stats)
+from src.classifier_deployment.monitoring.drift import (run_drift_detection,load_inference_logs,load_baseline_stats)
 
 def deploy_pipeline():
 

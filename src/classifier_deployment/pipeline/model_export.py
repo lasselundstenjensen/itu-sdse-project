@@ -1,6 +1,7 @@
 import json
 import shutil
 import tempfile
+import argparse
 
 from pathlib import Path
 from datetime import datetime, timezone
@@ -165,3 +166,4 @@ def create_version_info(
         )
 
     return version_info
+

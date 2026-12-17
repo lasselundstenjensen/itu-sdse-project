@@ -1,16 +1,16 @@
 import uvicorn
 
-from classifier_deployment.config02 import (
+from src.classifier_deployment.config02 import (
     Experiment_Config,
     Deployment_Paths,
     Serving_Ports,
 )
 
-from serving_api import (create_app)
+from src.serving_api import (create_app)
 
-from scoring_server import (start_scoring_server)
+from src.scoring_server import (start_scoring_server)
 
-from classifier_deployment.monitoring.drift import (run_drift_detection,)
+from src.classifier_deployment.monitoring.drift import (run_drift_detection,)
 
 def main():
 
