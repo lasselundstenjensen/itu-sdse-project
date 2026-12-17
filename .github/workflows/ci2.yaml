@@ -49,6 +49,22 @@ on:
         type: string
 
 jobs:
+  helper-tests:
+    name: Test Go helpers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: dagger/go.mod
+
+      - name: Run helper tests
+        working-directory: dagger
+        run: go test ./internal/helpers/...
+
   validate:
     name: Train and validate
     if: ${{ github.event_name != 'workflow_dispatch' }}
