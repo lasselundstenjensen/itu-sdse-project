@@ -192,7 +192,7 @@ jobs:
           repository="${GITHUB_REPOSITORY,,}"
           echo "address=ghcr.io/${repository}:${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
 
-      - name: Build and publish with Dagger
+      - name: Test, build and publish with Dagger
         uses: dagger/dagger-for-github@v8.4.1
         env:
           REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}

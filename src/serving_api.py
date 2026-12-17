@@ -1,3 +1,4 @@
+import base64
 import json
 import urllib.request
 import urllib.error
@@ -6,6 +7,23 @@ from pathlib import Path
 
 from fastapi import FastAPI, Query, Request, Response
 
+def to_mlflow_payload(body: bytes) -> bytes:
+    """Turn a client request into the {"inputs": [...]} body MLflow expects.
+ 
+    The model's predict() has a type hint, so MLflow only accepts the "inputs"
+    key. Clients may instead send raw image bytes (the binary payload the brief
+    asks for) or JSON with the "instances" key the notebook used.
+    """
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        # Not JSON: treat the body as one raw image
+        return json.dumps({"inputs": [base64.b64encode(body).decode()]}).encode()
+ 
+    if isinstance(payload, dict) and "instances" in payload and "inputs" not in payload:
+        payload["inputs"] = payload.pop("instances")
+ 
+    return json.dumps(payload).encode()
 
 def create_app(model_path,upstream_host,upstream_port,scoring_proc_getter,drift_runner,drift_default_days,) -> FastAPI:
     
@@ -100,16 +118,11 @@ def create_app(model_path,upstream_host,upstream_port,scoring_proc_getter,drift_
     ):
 
         body = await request.body()
-
+        
         req = urllib.request.Request(
             f"http://{upstream_host}:{upstream_port}/invocations",
-            data=body,
-            headers={
-                "Content-Type": request.headers.get(
-                    "content-type",
-                    "application/json",
-                )
-            },
+            data=to_mlflow_payload(body),
+            headers={"Content-Type": "application/json"},
             method="POST",
         )
 
