@@ -42,19 +42,46 @@ def check_prediction(base):
     """
     meta = pd.read_csv(TEST_DIR / "metadata.csv")
     sample, label = meta.iloc[0]["filename"], int(meta.iloc[0]["class"])
-    img_b64 = base64.b64encode((TEST_DIR / sample).read_bytes()).decode()
+    img_bytes = (TEST_DIR / sample).read_bytes()
+    img_b64 = base64.b64encode(img_bytes).decode()
  
+    # Every format a client may send: MLflow's own key, the notebook's key,
+    # and the raw binary image the brief asks /invocations to accept.
+    cases = [
+        ("/invocations", "JSON inputs", {"json": {"inputs": [img_b64]}}),
+        ("/infer", "JSON inputs", {"json": {"inputs": [img_b64]}}),
+        ("/invocations", "JSON instances", {"json": {"instances": [img_b64]}}),
+        ("/invocations", "raw image bytes", {"data": img_bytes, "headers": {"Content-Type": "image/jpeg"}}),
+    ]
+  
     all_ok = True
-    for path in ("/invocations", "/infer"):
-        r = requests.post(f"{base}{path}", json={"instances": [img_b64]}, timeout=60)
-        print(f"POST {path} with {sample} (label={label}) -> {r.status_code} {r.text.strip()}")
-        pred = r.json().get("predictions", [None])[0] if r.ok else None
+    for path, fmt, kwargs in cases:
+        r = requests.post(f"{base}{path}", timeout=60, **kwargs)
+        print(f"POST {path} ({fmt}) with {sample} (label={label}) -> {r.status_code} {r.text.strip()[:200]}")
+        pred = first_prediction(r)
         if pred in (0, 1):
             print("  matches label" if pred == label else "  differs from label (info only)")
         else:
-            print(f"FAIL: {path} did not return a prediction of 0 or 1")
+            print(f"FAIL: {path} ({fmt}) did not return a prediction of 0 or 1")
             all_ok = False
     return all_ok
+
+def first_prediction(r):
+    """Return the first prediction from a response, or None.
+
+    MLflow wraps the model's output in {"predictions": ...}. The model itself
+    returns a dict with its own "predictions" list, so the answer arrives as
+    {"predictions": {"predictions": [0], "confidences": [...], ...}}.
+    """
+    if not r.ok:
+        return None
+    try:
+        preds = r.json().get("predictions")
+    except ValueError:
+        return None
+    if isinstance(preds, dict):
+        preds = preds.get("predictions")
+    return preds[0] if isinstance(preds, list) and preds else None
 
 # endpoint defined in notebook cell 20
 def check_version(base):
