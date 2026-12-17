@@ -44,7 +44,7 @@ func (m *Pipeline) Environment() *dagger.Container {
 		WithFile("/app/notebooks/requirements.txt", m.Source.File("notebooks/requirements.txt")).
 		WithExec([]string{"pip", "install", "-r", "notebooks/requirements.txt"}).
 		WithDirectory("/app", m.Source).
-		WithEnvVariable("PYTHONPATH", "/app/src")
+		WithEnvVariable("PYTHONPATH", "/app:/app/src")
 
 }
 
