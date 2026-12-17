@@ -9,6 +9,7 @@ import (
 	"dagger/pipeline/internal/dagger"
 	"dagger/pipeline/internal/helpers"
 	"strconv"
+	"time"
 )
 
 // pythonImage const will be the base image for every container in this pipeline
@@ -152,6 +153,22 @@ func (m *Pipeline) Image(model *dagger.Directory) *dagger.Container {
 		WithDefaultArgs([]string{"python", "scripts/deployment_cli.py", "serve"})
 }
 
+// TestEndpoint serves the image built from an exported model folder
+// and runs scripts/test_predictions.py against it
+func (m *Pipeline) TestEndpoint(
+	ctx context.Context,
+	// Exported model folder from Deploy
+	model *dagger.Directory,
+) (string, error) {
+	return m.Environment().
+		WithExec([]string{"python", "-m", "vial_classifier.data.fetch"}).
+		WithServiceBinding("model", m.Image(model).AsService()).
+		WithEnvVariable("PYTHONUNBUFFERED", "1").
+		WithEnvVariable("CACHEBUSTER", time.Now().String()).
+		WithExec([]string{"python", "scripts/test_predictions.py", "--url", "http://model:5001"}).
+		Stdout(ctx)
+}
+
 // Publish builds the serving image from the supplied deployment bundle
 // and pushes it to a container registry.
 func (m *Pipeline) Publish(
@@ -163,6 +180,9 @@ func (m *Pipeline) Publish(
 	// +default="ghcr.io"
 	registry string,
 ) (string, error) {
+	if _, err := m.TestEndpoint(ctx, model); err != nil {
+		return "", err
+	}
 	return m.Image(model).
 		WithRegistryAuth(registry, username, password).
 		Publish(ctx, address)
