@@ -85,6 +85,9 @@ jobs:
         (github.event_name == 'push' && github.ref == 'refs/heads/main')
       }}
     runs-on: ubuntu-latest
+    permissions: 
+        contents: read
+        actions: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -114,17 +117,31 @@ jobs:
           path: ./exported-model/validator/model.pkl
           if-no-files-found: error
 
+      - name: Upload exported model
+              uses: actions/upload-artifact@v4
+              with:
+                name: vial-classifier-model-${{ github.run_id }}
+                path: ./exported-model
+                if-no-files-found: error
+
+      - name: Give Github time to register the artifact
+        run: sleep 20
+
       - name: Run Professor Model Validator
+        id: validator
         uses: lasselundstenjensen/itu-sdse-project-model-validator@main
         with:
           artifact_name: model
 
-      - name: Upload exported model
-        uses: actions/upload-artifact@v4
-        with:
-          name: vial-classifier-model-${{ github.run_id }}
-          path: ./exported-model
-          if-no-files-found: error
+      - name: Wait before retrying validator
+        if: steps.validator.outcome == 'failure'
+        run: sleep 30
+
+      - name: Run Professor Model Validator (retry)
+        if: steps.validator.outcome == 'failure'
+        uses: lasselundstenjensen/itu-sdse-project-model-validator@main
+        with: 
+          artifact_name: model
 
   publish-image:
     name: Download model and publish serving image
