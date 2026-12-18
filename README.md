@@ -29,6 +29,7 @@ We started from two Jupyter notebooks (`notebooks/01_training.ipynb` and `notebo
 9. [Tests](#tests)
 10. [Design decisions and limitations](#design-decisions-and-limitations)
 11. [Group members](#group-members)
+12. [Use of AI](#use-of-ai)
 
 
 ## Architecture
@@ -296,3 +297,9 @@ Unit tests use synthetic data so they run in seconds without downloading data. T
 | Radost Boyadzhieva | radostboyadzhieva | Data pipeline, FastAPI serving, GitHub workflows |
 | Stella Boneva | stella-bnv | Model training, drift detection, deployment |
 | Joakim Smidsgaard Andersen | smjaitu | Model export, Dagger pipeline, course validator |
+
+## Use of AI
+
+We used Claude to split work into steps between group members, using our own code drafts to make the final code and configuration based on the original notebooks, helped us debug errors, and helped formatting our ReadME. 
+
+All code was reviewed, run and tested by us, and committed from our own machines through pull requests reviewed by another group member.
