@@ -221,7 +221,8 @@ def create_dataloaders(train_dataset, val_dataset, test_dataset, batch_size=BATC
     val_data = GlassVialDataset(list(val_paths), list(val_labels), val_transforms)
     test_data = GlassVialDataset(list(test_paths), list(test_labels), val_transforms)
 
-    # num_workers=2 loads images in the main process (simple and deterministic)
+    # num_workers=2 as in the updated training notebook (TA fix, 8 Dec 2026)
+    # processes change how the random augmentations are seeded, which the validator relies on
     train_loader = DataLoader(
         train_data, batch_size=batch_size, shuffle=True, num_workers=2, pin_memory=True
     )
